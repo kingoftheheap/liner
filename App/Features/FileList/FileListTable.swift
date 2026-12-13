@@ -136,7 +136,8 @@ struct FileListTable: NSViewRepresentable {
                 let spec = model.columns.first { $0.id == id.rawValue }
                 let editable = spec?.kind == .tag
                 let numeric = spec?.isNumeric == true
-                let field = NSTextField()
+                // Clicking a tag cell to edit it selects the whole value.
+                let field: NSTextField = editable ? SelectAllOnClickTextField() : NSTextField()
                 field.isBordered = false
                 field.drawsBackground = false
                 field.lineBreakMode = .byTruncatingTail

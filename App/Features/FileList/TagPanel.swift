@@ -107,6 +107,11 @@ private struct TagPanelRow: View {
         .onChange(of: focused) { _, nowFocused in
             if nowFocused {
                 model.focusedTagKey = key
+                // A click into the box selects the whole value, so typing replaces it.
+                // (Tab already selects all.)
+                FieldEditorSelection.selectAllAfterClick { [model, key] in
+                    model.focusedTagKey == key
+                }
             } else if model.focusedTagKey == key {
                 model.focusedTagKey = nil
             }
