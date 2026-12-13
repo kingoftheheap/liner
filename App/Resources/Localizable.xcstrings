@@ -364,6 +364,9 @@
     "Base URL" : {},
     "Before Liner changes or renames a file, it copies the original to ~/Library/Application Support/Liner/Backups, in folders that mirror where the file was. Settings ▸ Backups sets how many backups of each file to keep (the oldest are deleted), where they are kept, and whether to make them at all, shows the space they use, and can delete backups older than an age you pick. To undo changes, select one file and choose File ▸ Restore from Backup…; the current file is backed up first." : {},
     "Book title or author" : {},
+    "Built-in" : {
+      "comment" : "Section heading in the Rename sheet's Presets menu: patterns that ship with Liner."
+    },
     "Built-in Sources" : {},
     "Can't rename: %@" : {},
     "Cancel" : {},
@@ -389,6 +392,7 @@
     "Choose…" : {},
     "Clear %@" : {},
     "Clear Field" : {},
+    "Click a name to rename it. Press Return to keep the new name." : {},
     "Close" : {},
     "Close Get Tags first." : {},
     "Close Rename first." : {},
@@ -506,6 +510,7 @@
     "Date" : {},
     "Delete" : {},
     "Delete \"%@\"?" : {},
+    "Delete %@" : {},
     "Delete %@ (%@)?" : {
       "localizations" : {
         "en" : {
@@ -660,6 +665,7 @@
     "Low-confidence match" : {},
     "Manage Custom Sources…" : {},
     "Manage Saved Edits…" : {},
+    "Manage Saved Patterns…" : {},
     "Merge Fields" : {},
     "Move" : {
       "comment" : "Toggle: move the value (clear the source field) instead of copying it."
@@ -689,6 +695,7 @@
     "No release selected." : {},
     "No results from %@." : {},
     "No Saved Edit Selected" : {},
+    "No saved patterns." : {},
     "No secret set" : {},
     "No Selection" : {},
     "No shorter pattern fits every file." : {},
@@ -751,6 +758,7 @@
     "Pattern, e.g. %track% - %title%" : {},
     "Pattern…" : {},
     "Patterns that fit:" : {},
+    "Pick a built-in or saved pattern, or save this one under a name" : {},
     "Placement" : {
       "comment" : "Where the secret goes in a web request: in a header or in the URL query."
     },
@@ -823,6 +831,7 @@
     "Renames the files on Apply. Each original is backed up first." : {},
     "Reorder by detected chapters" : {},
     "Replace" : {},
+    "Replace the saved pattern “%@”?" : {},
     "Replace with" : {},
     "Request Sent" : {},
     "Required to run" : {},
@@ -892,18 +901,25 @@
     "Save (⌘S)" : {},
     "Save changes (⌘S)" : {},
     "Save First" : {},
+    "Save Pattern" : {},
+    "Save Pattern As…" : {},
     "Save Secret" : {},
     "Save Token" : {},
     "Save your changes (⌘S) before renaming." : {},
     "Save your changes (⌘S) before restoring a backup." : {},
     "Save your changes (⌘S) first: renaming reloads the files." : {},
+    "Saved" : {
+      "comment" : "Section heading in the Rename sheet's Presets menu: patterns the user saved."
+    },
     "Saved %@." : {},
     "Saved Edits" : {
       "comment" : "Name of the feature: saved sequences of tag edits (like macros)."
     },
+    "Saved Patterns" : {},
     "Saved." : {},
     "Saved. Paste a new secret to replace it." : {},
     "Saved. Paste a new token to replace it." : {},
+    "Saves “%@” under a name in the Presets menu." : {},
     "Search" : {},
     "Search Request" : {},
     "Search: %@" : {},

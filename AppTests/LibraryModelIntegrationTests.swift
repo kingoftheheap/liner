@@ -3419,3 +3419,59 @@ private func fileCount(under dir: URL) -> Int {
     model.includesSubfolders = false
     #expect(!onboardingModel(defaults).includesSubfolders)
 }
+
+// MARK: Saved rename patterns (REN-05, #10)
+
+/// The Rename sheet starts from the last pattern used to rename, across launches; a rename
+/// refused for unsaved edits doesn't count.
+@MainActor
+@Test func lastRenamePatternIsRemembered() async throws {
+    let suite = "liner.tests.renamepattern.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
+    let model = onboardingModel(defaults)
+    model.backupStore = BackupStore(root: dir.appendingPathComponent("backups"))
+    model.taggingMode = .music
+    await model.loadFiles([url], selectingAll: true)
+
+    await model.performRename(pattern: "%album% - %title%")
+    #expect(model.renameStartPattern == "%album% - %title%")
+
+    model.setField(TagKey.title, value: "Unsaved")
+    await model.performRename(pattern: "%title% only")
+    #expect(model.renameStartPattern == "%album% - %title%")
+
+    #expect(onboardingModel(defaults).renameStartPattern == "%album% - %title%")
+}
+
+/// Patterns saved under a name: same name replaces, rename refuses blank or taken names,
+/// delete removes; all kept across launches.
+@MainActor
+@Test func savedRenamePatterns() throws {
+    let suite = "liner.tests.savedpatterns.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = onboardingModel(defaults)
+
+    model.saveRenamePattern(name: "By album", pattern: "%album%/%track% %title%")
+    model.saveRenamePattern(name: "Short", pattern: "%title%")
+    model.saveRenamePattern(name: " ", pattern: "%title%") // blank name: ignored
+    model.saveRenamePattern(name: "by ALBUM", pattern: "%album% - %title%") // replaces
+    #expect(model.savedRenamePatterns.map(\.name) == ["by ALBUM", "Short"])
+    #expect(model.savedRenamePatterns.first?.pattern == "%album% - %title%")
+    #expect(model.hasSavedRenamePattern(named: "short"))
+
+    #expect(!model.renameSavedRenamePattern(at: 1, to: "By Album")) // taken
+    #expect(!model.renameSavedRenamePattern(at: 1, to: "  ")) // blank
+    #expect(model.renameSavedRenamePattern(at: 1, to: "Title only"))
+    model.deleteSavedRenamePattern(at: 0)
+    #expect(model.savedRenamePatterns == [SavedRenamePattern(
+        name: "Title only",
+        pattern: "%title%"
+    )])
+
+    #expect(onboardingModel(defaults).savedRenamePatterns == model.savedRenamePatterns)
+}
