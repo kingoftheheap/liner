@@ -5,12 +5,26 @@ import AppKit
 // clicked. Clicks inside a value that is already being edited still place the cursor.
 
 /// A file-list cell text field that selects its whole value when a click starts editing.
+/// NSTableView makes the cell first responder in its own mouseDown and then passes the click
+/// on, so the cell is already editing when its mouseDown runs; the click that began editing
+/// is recognised by its timestamp instead.
 final class SelectAllOnClickTextField: NSTextField {
+    /// The timestamp of the mouse-down that made this field start editing.
+    private var editingClick: TimeInterval?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        let event = NSApp.currentEvent
+        editingClick = became && event?.type == .leftMouseDown ? event?.timestamp : nil
+        return became
+    }
+
     override func mouseDown(with event: NSEvent) {
-        let wasEditing = currentEditor() != nil
+        let startsEditing = currentEditor() == nil || event.timestamp == editingClick
+        editingClick = nil
         // Runs the click (and any drag) to the end: AppKit's text tracking returns on mouse up.
         super.mouseDown(with: event)
-        if !wasEditing, let editor = currentEditor() {
+        if startsEditing, let editor = currentEditor() {
             editor.selectAll(nil)
         }
     }
