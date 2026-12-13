@@ -42,7 +42,12 @@ struct ActionRow: View {
         switch action {
         case let .setValue(key, value):
             fieldPicker("Field", key) { action = .setValue(key: $0, value: value) }
-            textField("Value", value) { action = .setValue(key: key, value: $0) }
+            textField("Value, or a pattern like %artist% - %album%", value) {
+                action = .setValue(key: key, value: $0)
+            }
+            .help(
+                "%field% inserts that field's value, e.g. %artist%, %album%, %track%, %narrator%. A file where every %field% is empty is left as it is."
+            )
 
         case let .changeCase(key, letterCase):
             fieldPicker("Field", key) { action = .changeCase(key: $0, letterCase: letterCase) }

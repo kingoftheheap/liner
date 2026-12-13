@@ -3263,3 +3263,65 @@ private func fileCount(under dir: URL) -> Int {
     #expect(BackupAge.threeMonths.cutoff(from: now) < BackupAge.month.cutoff(from: now))
     #expect(BackupAge.any.cutoff(from: now) > now) // every backup, even one made just now
 }
+
+// MARK: Quick Actions on filenames and format patterns (#5, #7)
+
+/// QA-01: Change Case on filenames renames on disk, keeps extensions, backs up each
+/// original, and reloads the list from the new names.
+@MainActor
+@Test func filenameQuickActionRenamesWithBackups() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let a = try Harness.copy("sample.mp3", to: dir, named: "01 the first day.mp3")
+    let b = try Harness.copy("sample.flac", to: dir, named: "02 the second day.flac")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([a, b])
+
+    let titleCase: (String) -> String = { TextTransform.changeCase($0, to: .title) }
+    #expect(model.previewFilenameEdit(titleCase).map(\.destinationName) ==
+        ["01 The First Day.mp3", "02 The Second Day.flac"])
+    await model.performFilenameEdit(titleCase)
+
+    let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        .filter { $0.hasSuffix(".mp3") || $0.hasSuffix(".flac") }.sorted()
+    #expect(names == ["01 The First Day.mp3", "02 The Second Day.flac"])
+    #expect(model.tracks.map(\.fileName).sorted() == names)
+    // One backup per original, as in Rename.
+    let backups = FileManager.default.enumerator(
+        at: dir.appendingPathComponent("backups"), includingPropertiesForKeys: nil
+    )?.allObjects.compactMap { $0 as? URL }.filter { $0.lastPathComponent.contains(".bak") }
+    #expect(backups?.count == 2)
+}
+
+/// Renaming reloads from disk, so it is refused while there are unsaved edits.
+@MainActor
+@Test func filenameQuickActionWaitsForSave() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let a = try Harness.copy("sample.mp3", to: dir, named: "song.mp3")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([a])
+    model.selection = [a]
+    model.applyFieldEdits([(url: a, key: TagKey.title, values: ["Changed"])])
+    #expect(model.canSave)
+
+    await model.performFilenameEdit { $0.uppercased() }
+    #expect(FileManager.default.fileExists(atPath: a.path))
+    #expect(model.alert?.title == "Save First")
+}
+
+/// AG-02: a Saved Edit's Set Value with %tokens% fills the value from each file's fields.
+@MainActor
+@Test func savedEditSetValuePatternSavesToDisk() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let a = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([a])
+    model.selection = [a]
+    await model.runActionGroup(ActionGroup(name: "p", actions: [
+        .setValue(key: TagKey.comment, value: "%artist% - %album%"),
+    ]))
+    await model.saveChanges()
+    #expect(TagStore.read(url: a)?.tags.first(TagKey.comment) == "Test Artist - Test Album")
+}
