@@ -3,7 +3,7 @@
 # Run once, or when bumping TAGLIB_TAG. Requires: git, cmake, ninja.
 set -euo pipefail
 
-TAGLIB_TAG="v2.1"          # pin; bump deliberately
+TAGLIB_TAG="v2.3.2"        # pin; bump deliberately
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/.build/taglib-src"
 OUT="$ROOT/Vendor/taglib"

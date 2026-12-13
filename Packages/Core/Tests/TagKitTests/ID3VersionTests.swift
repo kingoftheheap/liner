@@ -3,7 +3,8 @@ import Testing
 @testable import TagKit
 
 // TAG-02 (#95): saving keeps the ID3v2 version a file already has. Some players and car
-// stereos read ID3v2.4 badly, so a v2.3 tag must stay v2.3. MP3, WAV and AIFF carry ID3v2.
+// stereos read ID3v2.4 badly, so a v2.3 tag must stay v2.3. MP3, WAV, AIFF and DSF carry
+// ID3v2.
 
 /// An ID3v2 tag of the given major version (3 or 4) holding one title. v2.3 frame sizes are
 /// plain 32-bit and v2.4 sizes are syncsafe; both read the same below 128.
@@ -19,12 +20,23 @@ private func uint32(_ value: Int, bigEndian: Bool) -> Data {
 }
 
 /// A copy of the fixture with an ID3v2 tag of `version`: at the front of an MP3 (replacing
-/// the fixture's own), or as an extra chunk at the end of a WAV or AIFF file.
+/// the fixture's own), as an extra chunk at the end of a WAV or AIFF file, or at the end of an
+/// untagged DSF file.
 func fileWithID3(_ ext: String, version: UInt8) throws -> String {
-    let sample = try Data(contentsOf: Fixtures.directory.appendingPathComponent("sample.\(ext)"))
+    let fixture = ext == "dsf" ? "untagged.dsf" : "sample.\(ext)"
+    let sample = try Data(contentsOf: Fixtures.directory.appendingPathComponent(fixture))
     let tag = id3Tag(version: version)
     var data: Data
     switch ext {
+    case "dsf":
+        // The DSD chunk holds the file size at offset 12 and the tag's offset at 20, both
+        // 64-bit little-endian.
+        func uint64(_ value: Int) -> Data {
+            Data((0 ..< 8).map { UInt8(value >> ($0 * 8) & 0xFF) })
+        }
+        data = sample + tag
+        data.replaceSubrange(12 ..< 20, with: uint64(data.count))
+        data.replaceSubrange(20 ..< 28, with: uint64(sample.count))
     case "mp3":
         let size = sample[6 ..< 10].reduce(0) { $0 << 7 | Int($1 & 0x7F) }
         data = tag + sample[(10 + size)...]
@@ -72,7 +84,7 @@ private func id3v23TextEncodings(_ path: String) throws -> [String: UInt8] {
     return encodings
 }
 
-@Test(arguments: ["mp3", "wav", "aiff"], [UInt8(3), 4])
+@Test(arguments: ["mp3", "wav", "aiff", "dsf"], [UInt8(3), 4])
 func savingKeepsTheID3v2Version(ext: String, version: UInt8) throws {
     let path = try fileWithID3(ext, version: version)
     defer { try? FileManager.default.removeItem(atPath: path) }

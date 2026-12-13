@@ -283,7 +283,7 @@ a key is needed.
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-TAGLIB_TAG="v2.1"          # pin; bump deliberately
+TAGLIB_TAG="v2.3.2"        # pin; bump deliberately (2.2+ reads Matroska/WebM)
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/.build/taglib-src"
 OUT="$ROOT/Vendor/taglib"
