@@ -96,6 +96,8 @@ The app must present a **single, unified interface** across all supported file t
 | ART-04 | Download album art from online sources and embed it. | Should |
 | ART-05 | Extract/export embedded art to disk. | Could |
 
+**Scope decision (2026-12-13, #11):** Liner handles one picture per file, the front cover. The multiple-images part of ART-03 (front/back) is not planned: most players show only the front cover. Known effect: setting or removing a cover replaces every picture in the file, so a back cover or booklet page in the file is removed. The backup taken before the save still holds it. A save that doesn't touch the cover keeps the other pictures (checked for MP3).
+
 ---
 
 ## 8. File Renaming (Tag → Filename)
