@@ -1,3 +1,4 @@
+import AppKit
 import MetaCore
 import SwiftUI
 
@@ -125,7 +126,11 @@ struct TrackNumberPanel: View {
                 Button("Close", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
                 Button("Apply") {
-                    model.applyTrackNumbers(proposals, options: options)
+                    // End editing in a total field first. A typed total not yet confirmed with
+                    // Return is committed, and ⌘Z then undoes the Apply: while a text field in a
+                    // tool panel is being edited, Undo goes to that field (UndoRouting).
+                    NSApp.keyWindow?.makeFirstResponder(nil)
+                    model.applyTrackNumbers(model.previewTrackNumbers(options), options: options)
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(blockReason != nil || changing == 0)
