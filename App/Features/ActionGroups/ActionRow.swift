@@ -117,7 +117,7 @@ struct ActionRow: View {
                 into: into,
                 separator: separator
             ) }
-            Text("→").foregroundStyle(.tertiary)
+            Text(verbatim: "→").foregroundStyle(.tertiary)
             fieldPicker("Into", into) { action = .mergeFields(
                 sources: [a, b],
                 into: $0,
@@ -138,7 +138,7 @@ struct ActionRow: View {
             textField("Separator", separator) {
                 action = .splitField(key: key, separator: $0, into: [a, b])
             }.frame(width: 64)
-            Text("→").foregroundStyle(.tertiary)
+            Text(verbatim: "→").foregroundStyle(.tertiary)
             fieldPicker("Into", a) { action = .splitField(
                 key: key,
                 separator: separator,

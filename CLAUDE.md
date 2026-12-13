@@ -70,7 +70,8 @@ The one exception: the `MetaCore` target is deliberately framework-free and port
 - `make test-app` — app integration tests (`LibraryModel` end-to-end) via `xcodebuild test`
 - `make test-all` — both suites
 - `make run` — build and launch the app
-- `make package` — Release build, verify the ad-hoc signature, write `dist/Liner.dmg` (drag-to-Applications layout); install steps are in README
+- `make package` — Release build, verify the ad-hoc signature, write `dist/Liner.dmg` (drag-to-Applications layout); install steps are in README. CI also runs it after the tests on main, `v*` tags and manual runs, uploads the .dmg as a run artifact, and on a `v*` tag attaches it to that tag's release (a draft if new) (#15)
+- `make strings` — update `App/Resources/Localizable.xcstrings` from the code's interface text (NFR-04)
 - `make fmt` — `swiftformat .`
 
 Run a single logic test with `swift test --package-path Packages/Core --filter <TestName>`.
@@ -105,7 +106,7 @@ Four decisions drive most of the code:
 - No force-unwraps in `TagKit` / `MetaCore`. Prefer typed errors.
 - Keep `TagKitC` thin; own all C-side allocations; UTF-8 everywhere.
 - Reference requirement IDs in commit messages (e.g. `EDIT-02: mixed-value editing`).
-- UI text is localizable (NFR-04, English only): the String Catalog is `App/Resources/Localizable.xcstrings`. Text with a count goes through `App/CountText.swift`, with plural variations in the catalog (never `n == 1 ? "" : "s"`); `String`-typed UI text uses `String(localized:)`. Never translate a stored value (Codable, UserDefaults): add a separate `label`. The catalog holds only the plural entries; string extraction (`SWIFT_EMIT_LOC_STRINGS`) is off, so turn it on when translation starts (builds will then rewrite the catalog).
+- UI text is localizable (NFR-04, English only): the String Catalog is `App/Resources/Localizable.xcstrings`. Text with a count goes through `App/CountText.swift`, with plural variations in the catalog (never `n == 1 ? "" : "s"`); `String`-typed UI text uses `String(localized:)`. Never translate a stored value (Codable, UserDefaults): add a separate `label`. Extraction is on (`SWIFT_EMIT_LOC_STRINGS`, #12) and the catalog holds all interface text, but a command-line build doesn't update it: after adding or changing interface text, run `make strings` (an `xcodebuild -exportLocalizations`) and commit the catalog. AppKit text (`NSAlert`, panel prompts, accessibility labels) must be `String(localized:)`, or it is never extracted; use `Text(verbatim:)` for symbols and values that aren't words. Translator notes for ambiguous words live in the catalog's `comment` fields and survive `make strings`.
 
 ## Testing layers
 

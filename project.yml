@@ -12,6 +12,9 @@ settings:
     DEAD_CODE_STRIPPING: YES
     CODE_SIGN_IDENTITY: "-"          # ad-hoc (PLT-05)
     CODE_SIGN_STYLE: Manual
+    # NFR-04 (#12): builds extract interface text into App/Resources/Localizable.xcstrings.
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 packages:
   Core:
     path: Packages/Core

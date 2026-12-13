@@ -1,22 +1,97 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "%lld backups": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld backup"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "— resolved to nothing" : {},
+    "\"\" (empty string)" : {},
+    "\"%@\"" : {},
+    "(empty)" : {},
+    "(no artist)" : {},
+    "(untitled)" : {},
+    "%@ (Example)" : {},
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ Choose another location and try again." : {},
+    "%@ doesn't contain Liner saved edits." : {},
+    "%@ had a server error (%lld). Try again later." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ had a server error (%2$lld). Try again later."
+          }
+        }
+      }
+    },
+    "%@ is busy. Wait a moment and try again." : {},
+    "%@ refused the request (%lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ refused the request (%2$lld)."
+          }
+        }
+      }
+    },
+    "%@ sent a response Liner couldn't read." : {},
+    "%@ Try again." : {},
+    "%@, becomes %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, becomes %2$@"
+          }
+        }
+      }
+    },
+    "%field% inserts that field's value, e.g. %artist%, %album%, %track%, %narrator%. A file where every %field% is empty is left as it is." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$field% inserts that field's value, e.g. %2$artist%, %3$album%, %track%, %narrator%. A file where every %4$field% is empty is left as it is."
+          }
+        }
+      }
+    },
+    "%field% inserts that field's value: %artist% %album% %albumartist% %track% %year% %genre% %narrator% … Files where every %field% is empty are skipped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$field% inserts that field's value: %2$artist% %3$album% %4$albumartist% %track% %year% %5$genre% %narrator% … Files where every %6$field% is empty are skipped."
+          }
+        }
+      }
+    },
+    "%lld backups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld backup"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld backups"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld backups"
                 }
               }
             }
@@ -24,22 +99,22 @@
         }
       }
     },
-    "%lld candidates parsed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld candidate parsed."
+    "%lld candidates parsed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld candidate parsed."
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld candidates parsed."
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld candidates parsed."
                 }
               }
             }
@@ -47,50 +122,50 @@
         }
       }
     },
-    "%lld custom sources defined, plus %lld built-in sources.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@custom@ defined, plus %#@builtIn@."
+    "%lld custom sources defined, plus %lld built-in sources." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@custom@ defined, plus %#@builtIn@."
           },
-          "substitutions": {
-            "custom": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg custom source"
+          "substitutions" : {
+            "builtIn" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg built-in source"
                     }
                   },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg custom sources"
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg built-in sources"
                     }
                   }
                 }
               }
             },
-            "builtIn": {
-              "argNum": 2,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg built-in source"
+            "custom" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg custom source"
                     }
                   },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg built-in sources"
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg custom sources"
                     }
                   }
                 }
@@ -100,22 +175,22 @@
         }
       }
     },
-    "%lld custom sources.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld custom source."
+    "%lld custom sources." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld custom source."
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld custom sources."
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld custom sources."
                 }
               }
             }
@@ -123,22 +198,22 @@
         }
       }
     },
-    "%lld files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld file"
+    "%lld files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld files"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files"
                 }
               }
             }
@@ -146,22 +221,22 @@
         }
       }
     },
-    "%lld saved edits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld saved edit"
+    "%lld saved edits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld saved edit"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld saved edits"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld saved edits"
                 }
               }
             }
@@ -169,22 +244,23 @@
         }
       }
     },
-    "%lld selected files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld selected file"
+    "%lld selected" : {},
+    "%lld selected files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected file"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld selected files"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected files"
                 }
               }
             }
@@ -192,22 +268,23 @@
         }
       }
     },
-    "%lld tracks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld track"
+    "%lld shown" : {},
+    "%lld tracks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld track"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld tracks"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tracks"
                 }
               }
             }
@@ -215,22 +292,46 @@
         }
       }
     },
-    "Couldn't import a cover for %lld files (the named file is missing or not a PNG/JPEG image).": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Couldn't import a cover for %lld file (the named file is missing or not a PNG/JPEG image)."
+    "%lld unsaved" : {},
+    "%track% - %title%" : {},
+    "1 month" : {},
+    "1 week" : {},
+    "1 year" : {},
+    "3 months" : {},
+    "A network error occurred (code %lld)." : {},
+    "A secure connection could not be established." : {},
+    "A transform that changes the URL's scheme, host, or port makes the cover silently absent, not an error — the app refuses to fetch art from a rewritten host." : {},
+    "Action" : {},
+    "Actions run top to bottom; each sees the previous action's result." : {},
+    "Add" : {},
+    "Add %@" : {},
+    "Add a Discogs token in Settings (⌘,) to search Discogs." : {},
+    "Add Action" : {},
+    "Add Custom Source" : {},
+    "Add Filter" : {},
+    "Add Saved Edit" : {},
+    "Add Transform" : {},
+    "After Restore" : {},
+    "Album" : {},
+    "Album Artist" : {},
+    "Album cleanup" : {},
+    "All" : {},
+    "all %lld files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld file"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Couldn't import a cover for %lld files (the named file is missing or not a PNG/JPEG image)."
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld files"
                 }
               }
             }
@@ -238,22 +339,89 @@
         }
       }
     },
-    "Couldn't rename %lld files:": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Couldn't rename %lld file:"
+    "An unrecognized network error occurred." : {},
+    "any age (all backups)" : {},
+    "Applied to %@ — review, then Save." : {},
+    "Applies to %@" : {},
+    "Apply" : {},
+    "Apply saved tag changes to the selected files" : {},
+    "Apply to" : {},
+    "Artist" : {},
+    "Artist and album, e.g. Radiohead OK Computer" : {},
+    "Audiobook cleanup" : {},
+    "Audiobooks" : {},
+    "Authentication" : {},
+    "Authentication is required, but no secret is saved for this source." : {},
+    "Auto (%lld)" : {},
+    "Auto (per disc)" : {},
+    "Back" : {
+      "comment" : "Button: return to the previous step of the sheet."
+    },
+    "Back up files before changing them" : {},
+    "Backups" : {},
+    "Backups are off: a saved change or rename can't be undone from Liner." : {},
+    "Backups to keep per file" : {},
+    "Base URL" : {},
+    "Before Liner changes or renames a file, it copies the original to ~/Library/Application Support/Liner/Backups, in folders that mirror where the file was. Settings ▸ Backups sets how many backups of each file to keep (the oldest are deleted), where they are kept, and whether to make them at all, shows the space they use, and can delete backups older than an age you pick. To undo changes, select one file and choose File ▸ Restore from Backup…; the current file is backed up first." : {},
+    "Book title or author" : {},
+    "Built-in Sources" : {},
+    "Can't rename: %@" : {},
+    "Cancel" : {},
+    "Case" : {
+      "comment" : "Letter case (UPPERCASE, lowercase, Title Case), not a legal case."
+    },
+    "Change Case" : {
+      "comment" : "Changes the letter case of text (UPPERCASE, lowercase, Title Case)."
+    },
+    "Changes aren't being saved: %@" : {},
+    "Character" : {
+      "comment" : "A single text character used for padding."
+    },
+    "Characters (blank = whitespace)" : {},
+    "Check the URL template and the auth settings." : {},
+    "Choose" : {},
+    "Choose a folder of audio files" : {},
+    "Choose Fields" : {},
+    "Choose File ▸ Open Folder… (⌘O), or drop a folder or audio files on the window. Every file is selected after opening." : {},
+    "Choose the fields this panel shows. Unticking an added field removes it; its values stay in the files." : {},
+    "Choose where Liner keeps backups." : {},
+    "Choose which columns to show" : {},
+    "Choose…" : {},
+    "Clear %@" : {},
+    "Clear Field" : {},
+    "Close" : {},
+    "Close Get Tags first." : {},
+    "Close Rename first." : {},
+    "Columns" : {},
+    "Comment" : {},
+    "Composer" : {},
+    "Copied tags from %@." : {},
+    "Copy / Move Field" : {},
+    "Copy Field" : {},
+    "Copy Tags" : {},
+    "Couldn't Add Source" : {},
+    "Couldn't clear the saved secret for \"%@\", so it wasn't deleted. Try again." : {},
+    "Couldn't connect to the host." : {},
+    "Couldn't Delete" : {},
+    "Couldn't Duplicate Source" : {},
+    "Couldn't Export Cover" : {},
+    "Couldn't Export Saved Edit" : {},
+    "Couldn't import a cover for %lld files (the named file is missing or not a PNG/JPEG image)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn't import a cover for %lld file (the named file is missing or not a PNG/JPEG image)."
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Couldn't rename %lld files:"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn't import a cover for %lld files (the named file is missing or not a PNG/JPEG image)."
                 }
               }
             }
@@ -261,22 +429,29 @@
         }
       }
     },
-    "Couldn't save %lld files:": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Couldn't save %lld file:"
+    "Couldn't Import Cover" : {},
+    "Couldn't Import Saved Edits" : {},
+    "Couldn't reach %@." : {},
+    "Couldn't reach %@. Check your internet connection." : {},
+    "Couldn't Read Backup" : {},
+    "Couldn't remove the token from the Keychain. Try again." : {},
+    "Couldn't Rename" : {},
+    "Couldn't rename %lld files:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn't rename %lld file:"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Couldn't save %lld files:"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn't rename %lld files:"
                 }
               }
             }
@@ -284,22 +459,25 @@
         }
       }
     },
-    "Rename %lld Files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Rename %lld File"
+    "Couldn't resolve the host." : {},
+    "Couldn't Restore" : {},
+    "Couldn't Save" : {},
+    "Couldn't save %lld files:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn't save %lld file:"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Rename %lld Files"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Couldn't save %lld files:"
                 }
               }
             }
@@ -307,22 +485,327 @@
         }
       }
     },
-    "Run on all %lld files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Run on all %lld file"
+    "Couldn't save the token." : {},
+    "Couldn't Store Saved Edits" : {},
+    "Couldn't store saved edits: %@" : {},
+    "Couldn't Use That File" : {},
+    "Count %lld" : {},
+    "Counting…" : {},
+    "Cover" : {
+      "comment" : "Album cover art (picture)."
+    },
+    "Cover art" : {},
+    "Cover Art" : {},
+    "cover.jpg" : {
+      "shouldTranslate" : false
+    },
+    "Create a personal access token at discogs.com → Settings → Developers." : {},
+    "Custom" : {},
+    "Custom Sources" : {},
+    "Cut only the names that are too long, keeping the extension" : {},
+    "Date" : {},
+    "Delete" : {},
+    "Delete \"%@\"?" : {},
+    "Delete %@ (%@)?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete %1$@ (%2$@)?"
+          }
+        }
+      }
+    },
+    "Delete Action" : {},
+    "Delete backups older than" : {},
+    "Delete Saved Edit" : {},
+    "Delete this custom source?" : {},
+    "Delete…" : {},
+    "Deleted %@." : {},
+    "Deselect All" : {},
+    "Different image" : {},
+    "Disc" : {
+      "comment" : "Disc number in a multi-disc set."
+    },
+    "Disc %lld" : {},
+    "Disc total" : {},
+    "Discard" : {},
+    "Discard unsaved changes to \"%@\"?" : {},
+    "Discard unsaved changes?" : {},
+    "Discogs token" : {},
+    "Display name" : {},
+    "DNS lookup failed." : {},
+    "Do you want to save the changes you made?" : {},
+    "Don't change" : {},
+    "Don't Save" : {},
+    "Don't show again" : {},
+    "done" : {
+      "comment" : "Accessibility value of a step in the step guide: the step is finished."
+    },
+    "Done" : {},
+    "Drop a PNG or JPEG image." : {},
+    "Dropped — no id resolved" : {},
+    "Duplicate" : {},
+    "Duplicate to Edit" : {},
+    "Each file holds several chapters." : {},
+    "Edit" : {},
+    "Edit tags" : {},
+    "Edits the field(s) shown. Review in the list, then Save." : {},
+    "Every field and the cover art are removed. Nothing is written until you save. ⌘Z brings back the fields but not the cover." : {},
+    "Examples" : {},
+    "Export Saved Edit…" : {},
+    "Export…" : {},
+    "Fallback (optional)" : {},
+    "Field" : {},
+    "Field name" : {},
+    "Fields" : {},
+    "File" : {},
+    "File ▸ Rename Files… (⇧⌘R) renames the selected files from their tags, for example %track%. %title%. The sheet shows every new name before anything moves." : {},
+    "Filename" : {},
+    "Filename, Unsaved changes" : {},
+    "Files" : {},
+    "Filter" : {
+      "comment" : "Search field that narrows the file list (noun/verb as in a search box)."
+    },
+    "Filter files" : {},
+    "Filter Files…" : {},
+    "Filters only the array results path resolves — field paths below still see the full response." : {},
+    "Final: %@" : {},
+    "Final: %@ — via fallback \"%@\"" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Final: %1$@ — via fallback \"%2$@\""
+          }
+        }
+      }
+    },
+    "Find" : {},
+    "Find & Replace" : {},
+    "Fix \"%@\" (and %lld more) before testing." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fix \"%1$@\" (and %2$lld more) before testing."
+          }
+        }
+      }
+    },
+    "Fix \"%@\" before testing." : {},
+    "Folder" : {},
+    "Format, e.g. \"Bearer {secret}\"" : {},
+    "From" : {
+      "comment" : "Label of a menu choosing the tag field to copy from."
+    },
+    "Genre" : {},
+    "Get a token" : {},
+    "Get Tags" : {
+      "comment" : "Button: look up tags online for the selected files."
+    },
+    "Get Tags — %@" : {},
+    "Get Tags — look up the album and check the track matches" : {},
+    "Get Tags — look up the book and check the chapter matches" : {},
+    "Get tags online" : {},
+    "Get tags online (MusicBrainz, Audible, Discogs, custom sources)" : {},
+    "Get Tags…" : {},
+    "Group %lld" : {},
+    "Has errors" : {},
+    "Header" : {
+      "comment" : "HTTP request header (a placement choice for the secret)."
+    },
+    "Headers (%lld)" : {},
+    "Hide Field" : {},
+    "Hide guide" : {},
+    "Hide Tag Panel" : {},
+    "HTTP %lld." : {},
+    "ID" : {},
+    "ID3v2 version when saving" : {},
+    "ID3v2.3" : {},
+    "ID3v2.4" : {},
+    "Identity" : {},
+    "Ignore case" : {},
+    "Image" : {},
+    "Import" : {},
+    "Import Cover" : {},
+    "Import from Filename" : {},
+    "Import Saved Edits…" : {},
+    "Imported %@." : {},
+    "Include %@" : {},
+    "Include cover art" : {},
+    "Include subfolders" : {},
+    "Include subfolders when opening or dropping a folder" : {},
+    "Index %lld" : {},
+    "Interpret the Replace field as a template where $1 inserts capture group 1. Off: $ and \\ are literal." : {},
+    "Into" : {
+      "comment" : "Label of a menu choosing the tag field that receives merged or split text."
+    },
+    "Invalid path syntax" : {},
+    "it is a symbolic link (Liner won't write through links)" : {},
+    "Keep each file's version" : {},
+    "Keep Editing" : {},
+    "Key" : {
+      "comment" : "Name of an HTTP header (the part before the colon)."
+    },
+    "Length doesn't match this chapter" : {},
+    "Limit count" : {},
+    "Liner can't write to “%@”. Choose another folder." : {},
+    "Liner copies each file before changing it. When a file has more backups than this, the oldest are deleted. Changing the folder doesn't move the backups already made." : {},
+    "Liner couldn't read the tags in this backup." : {},
+    "Liner Help" : {},
+    "Loading" : {},
+    "Loading release…" : {},
+    "Loading…" : {},
+    "Low-confidence match" : {},
+    "Manage Custom Sources…" : {},
+    "Manage Saved Edits…" : {},
+    "Merge Fields" : {},
+    "Move" : {
+      "comment" : "Toggle: move the value (clear the source field) instead of copying it."
+    },
+    "Move (clear source)" : {},
+    "Move Down" : {},
+    "Move Up" : {},
+    "MP3, WAV and AIFF Tags" : {},
+    "Multiple values" : {},
+    "Music" : {},
+    "Must use https:// and include %@." : {},
+    "Name" : {},
+    "Name (header or query key)" : {},
+    "Narrator → Composer" : {},
+    "No artwork" : {},
+    "No backups are older than %@." : {},
+    "No candidates parsed from the response. Check the results path." : {},
+    "No changes to apply." : {},
+    "No chapter list available for this book." : {},
+    "No cover art" : {},
+    "No files are selected, so \"%@\" runs on the whole list." : {},
+    "No files are selected, so this runs on the whole list." : {},
+    "No folder open" : {},
+    "No internet connection." : {},
+    "No matches. Try fewer words, or search by album or book title only." : {},
+    "No parameters." : {},
+    "No release selected." : {},
+    "No results from %@." : {},
+    "No Saved Edit Selected" : {},
+    "No secret set" : {},
+    "No Selection" : {},
+    "No shorter pattern fits every file." : {},
+    "No Source Selected" : {},
+    "No token set" : {},
+    "None" : {},
+    "None yet. Duplicate the example, or click +." : {},
+    "Not chosen" : {},
+    "not done" : {
+      "comment" : "Accessibility value of a step in the step guide: the step is not finished yet."
+    },
+    "Not renamed: %@" : {},
+    "Nothing can be renamed: see the problems below." : {},
+    "Nothing is written until you choose File ▸ Save (⌘S). A dot before a file name marks unsaved changes. Undo (⌘Z) and Redo (⇧⌘Z) work on tag changes; cover changes can't be undone with ⌘Z." : {},
+    "Nothing is written until you save. Cover changes can't be undone with ⌘Z." : {},
+    "Nothing to rename: every name already matches." : {},
+    "Nothing to save yet." : {},
+    "Now" : {
+      "comment" : "Column header: the value the file has now, before restoring a backup."
+    },
+    "Number" : {
+      "comment" : "Toolbar button (verb): number the tracks."
+    },
+    "Number %@" : {},
+    "Number tracks in order" : {},
+    "Number Tracks…" : {},
+    "Offset %lld" : {},
+    "OK" : {},
+    "One per folder" : {},
+    "One per folder makes each folder a disc, numbered in list order, and starts track numbers again on each disc." : {},
+    "Online Sources" : {},
+    "Open" : {},
+    "Open a folder (⌘O) or drop audio files here." : {},
+    "Open a folder first." : {},
+    "Open a folder of audio files" : {},
+    "Open files" : {},
+    "Open Folder…" : {},
+    "Operator" : {
+      "comment" : "Comparison operator in a filter row (equals, contains, …)."
+    },
+    "Originals are backed up before renaming." : {},
+    "Other tools" : {},
+    "Output format (e.g. yyyy-MM-dd)" : {},
+    "Paste" : {},
+    "Paste a Discogs token" : {},
+    "Paste a secret" : {},
+    "Paste Cover" : {},
+    "Paste Tags" : {},
+    "Pattern" : {},
+    "Pattern, e.g. %artist% - %album%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pattern, e.g. %1$artist% - %2$album%"
+          }
+        }
+      }
+    },
+    "Pattern, e.g. %track% - %title%" : {},
+    "Pattern…" : {},
+    "Patterns that fit:" : {},
+    "Placement" : {
+      "comment" : "Where the secret goes in a web request: in a header or in the URL query."
+    },
+    "Presets" : {},
+    "Query" : {
+      "comment" : "HTTP URL query string (a placement choice for the secret)."
+    },
+    "Quick Actions" : {
+      "comment" : "Name of a tool window with one-off tag transformations."
+    },
+    "Quick actions: import from filename, change case, find and replace, copy fields" : {},
+    "Quick Actions…" : {},
+    "Rate limited (HTTP 429)." : {},
+    "Raw: %@" : {},
+    "Read-only" : {},
+    "Redo" : {},
+    "Regex" : {},
+    "Release Request" : {},
+    "Release: %@" : {},
+    "Reload" : {},
+    "Reload reads the tags from disk again. Changes you haven't saved are lost." : {},
+    "Reload tags from disk" : {},
+    "Remove" : {},
+    "Remove %@" : {},
+    "Remove all tags from %@?" : {},
+    "Remove Cover" : {},
+    "Remove Cover…" : {},
+    "Remove Field" : {},
+    "Remove Filter" : {},
+    "Remove ID3v1 tags from MP3 files" : {},
+    "Remove Secret" : {},
+    "Remove Tags" : {},
+    "Remove Tags…" : {},
+    "Remove the cover from %@?" : {},
+    "Remove this action" : {},
+    "Remove Token" : {},
+    "Removed tags from %@ — review, then Save." : {},
+    "Removed." : {},
+    "Rename %@" : {},
+    "Rename %lld Files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rename %lld File"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Run on all %lld files"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rename %lld Files"
                 }
               }
             }
@@ -330,22 +813,47 @@
         }
       }
     },
-    "Run on all %lld files?": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Run on all %lld file?"
+    "Rename files" : {},
+    "Rename Files" : {},
+    "Rename Files — Audiobook preset" : {},
+    "Rename Files — Track. Title preset" : {},
+    "Rename files from their tags" : {},
+    "Rename Files…" : {},
+    "Renamed %@." : {},
+    "Renames the files on Apply. Each original is backed up first." : {},
+    "Reorder by detected chapters" : {},
+    "Replace" : {},
+    "Replace with" : {},
+    "Request Sent" : {},
+    "Required to run" : {},
+    "Requires authentication" : {},
+    "Response exceeded the %lld MB size cap — refused." : {},
+    "Restore" : {},
+    "Restore “%@” from Backup" : {},
+    "Restore from Backup…" : {},
+    "Restore the backup from %@?" : {},
+    "Restored “%@”." : {},
+    "Results Filter (%lld)" : {},
+    "Review Changes…" : {},
+    "Run" : {
+      "comment" : "Button (verb): run the saved edit or the test request."
+    },
+    "Run on all %lld files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Run on all %lld file"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Run on all %lld files?"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Run on all %lld files"
                 }
               }
             }
@@ -353,29 +861,190 @@
         }
       }
     },
-    "all %lld files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "all %lld file"
+    "Run on all %lld files?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Run on all %lld file?"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "all %lld files"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Run on all %lld files?"
                 }
               }
             }
           }
         }
       }
-    }
+    },
+    "Running" : {},
+    "Runs on %@ — review, then Save." : {},
+    "Same for all" : {},
+    "Sample query" : {},
+    "Save" : {},
+    "Save (⌘S)" : {},
+    "Save changes (⌘S)" : {},
+    "Save First" : {},
+    "Save Secret" : {},
+    "Save Token" : {},
+    "Save your changes (⌘S) before renaming." : {},
+    "Save your changes (⌘S) before restoring a backup." : {},
+    "Save your changes (⌘S) first: renaming reloads the files." : {},
+    "Saved %@." : {},
+    "Saved Edits" : {
+      "comment" : "Name of the feature: saved sequences of tag edits (like macros)."
+    },
+    "Saved." : {},
+    "Saved. Paste a new secret to replace it." : {},
+    "Saved. Paste a new token to replace it." : {},
+    "Search" : {},
+    "Search Request" : {},
+    "Search: %@" : {},
+    "Searching" : {},
+    "Searching…" : {},
+    "Seconds between requests" : {},
+    "Secret" : {},
+    "Secret set" : {},
+    "Select a saved edit, or add one with +." : {},
+    "Select a source, or add one with +." : {},
+    "Select All Files" : {},
+    "Select files in the list to edit their tags." : {},
+    "Select files, then type in the Tag Panel (⌥⌘I shows or hides it). With several files selected, a field shows “Multiple values” when they differ; typing a value sets it on all of them. You can also edit a cell in the file list directly." : {},
+    "Separator" : {},
+    "Set Cover" : {},
+    "Set Value" : {},
+    "Set…" : {},
+    "Sets the Track and Disc fields. Review in the list, then Save." : {},
+    "Sets the Track field. Review in the list, then Save." : {},
+    "Settings" : {},
+    "Settings (⌘,)" : {},
+    "Shipped with Liner. Duplicate it to make an editable copy." : {},
+    "Shorten long names" : {},
+    "Show in Finder" : {},
+    "Show only files whose name or tags contain this text (Esc clears)" : {},
+    "Show or Hide Fields" : {},
+    "Show or hide the Tag Panel" : {},
+    "Show step guide after opening a folder" : {},
+    "Show Tag Panel" : {},
+    "Some names are longer than macOS allows (255 bytes). Those files won’t be renamed." : {},
+    "Some older players and car stereos read only ID3v2.3. ID3v1 is an old tag at the end of MP3 files that holds 30 characters per field; Liner updates it when a file has one and doesn't add it." : {},
+    "Some selected files have a cover." : {},
+    "Some selected files have no cover." : {},
+    "Source" : {
+      "comment" : "Online tag source (MusicBrainz, Discogs, …)."
+    },
+    "Space used" : {},
+    "Split Field" : {},
+    "Start at %lld" : {},
+    "Tag Panel" : {},
+    "Tagging" : {},
+    "Tags" : {},
+    "Tags — %lld selected" : {},
+    "Tags ▸ Get Tags… (⇧⌘T) looks up the album or audiobook on MusicBrainz, Audible, Discogs or a custom source, shows what would change, and applies it when you confirm." : {},
+    "Tags ▸ Number Tracks…, Quick Actions… and Saved Edits change tags in bulk. Edit ▸ Copy Tags and Paste Tags copy one file's fields onto other files. Edit ▸ Filter Files… (⌘F) shows only files whose name or tags contain some text." : {},
+    "Test" : {
+      "comment" : "Section title: try the custom source with a live request."
+    },
+    "Testing" : {},
+    "The built request URL is malformed." : {},
+    "The current file is backed up first, so you can undo this." : {},
+    "The fields to change. Choose several to change them all at once." : {},
+    "the file could not be opened" : {},
+    "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)" : {},
+    "The file is too large to be saved edits." : {},
+    "The network connection was lost." : {},
+    "The request timed out." : {},
+    "The request was cancelled." : {},
+    "The request would not use HTTPS — refused." : {},
+    "The response could not be parsed as JSON." : {},
+    "The selected files have different covers." : {},
+    "The source rejected the request — check your credentials for %@ in Settings." : {},
+    "The tags and cover in this backup are the same as now. Restoring still replaces the file with the backup." : {},
+    "These files don't line up with the book's chapters — only book details and track order will be written." : {},
+    "This also deletes its ^[%lld action](inflect: true). This can't be undone." : {},
+    "This also removes its saved secret, if any. This can't be undone." : {},
+    "This can't be undone. Only Liner's backup copies are deleted; your audio files aren't changed." : {},
+    "This example can't be changed. Duplicate it to make your own copy." : {},
+    "This file has no backups yet. Liner makes one each time it saves or renames the file." : {},
+    "This file has no backups. Backups are off in Settings ▸ Backups." : {},
+    "Title" : {},
+    "To" : {
+      "comment" : "Label of a menu choosing the tag field to copy into."
+    },
+    "Token set" : {},
+    "Tokens: %title% %artist% %album% %albumartist% %track% %year% %genre% %composer% %chaptertitle%. A “/” creates folders." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tokens: %1$title% %2$artist% %3$album% %4$albumartist% %track% %year% %5$genre% %6$composer% %7$chaptertitle%. A “/” creates folders."
+          }
+        }
+      }
+    },
+    "Tokens: %title% %artist% %album% %albumartist% %track% %year% %genre%. A “/” also matches the parent folder." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tokens: %1$title% %2$artist% %3$album% %4$albumartist% %track% %year% %5$genre%. A “/” also matches the parent folder."
+          }
+        }
+      }
+    },
+    "Track" : {
+      "comment" : "Track number of a song or chapter."
+    },
+    "Track total" : {},
+    "Type a key first, then click to add." : {},
+    "Type a sample query first." : {},
+    "Type a sample query, then click Run." : {},
+    "Undo" : {},
+    "Unmatched files (book details and cover only, no chapter title):" : {},
+    "Unmatched files:" : {},
+    "Unmatched tracks: %@" : {},
+    "Untitled" : {},
+    "URL template" : {},
+    "URL template (e.g. https://.../{id}.jpg)" : {},
+    "Use $1 groups" : {},
+    "Use Default" : {},
+    "Use this pattern" : {},
+    "Valid" : {},
+    "value" : {},
+    "Value" : {
+      "comment" : "The text of a tag field."
+    },
+    "Value, or a pattern like %artist% - %album%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Value, or a pattern like %1$artist% - %2$album%"
+          }
+        }
+      }
+    },
+    "Wait for the folder to finish loading." : {},
+    "What do you tag?" : {},
+    "What I tag most" : {},
+    "Whole field only" : {},
+    "Width %lld" : {},
+    "Write as n/total (e.g. 03/12)" : {},
+    "Write disc as n/total" : {},
+    "Year" : {
+      "comment" : "Release year tag field."
+    },
+    "You can change this in Settings (⌘,)." : {},
+    "Your changes will be lost if you don't save them." : {},
+    "Your Saved Edits" : {},
+    "Zero-pad to %lld" : {}
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

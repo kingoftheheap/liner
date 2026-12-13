@@ -264,7 +264,7 @@ private struct CoverArtSection: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.image]
-        panel.prompt = "Set Cover"
+        panel.prompt = String(localized: "Set Cover")
         if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
             model.setCover(data)
         }

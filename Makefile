@@ -1,4 +1,4 @@
-.PHONY: bootstrap gen build test test-app test-all test-app-clean test-all-clean run fmt package clean
+.PHONY: bootstrap gen build test test-app test-all test-app-clean test-all-clean run fmt strings package clean
 
 # Build & vendor TagLib as a static lib into Vendor/ (run once / on version bump).
 bootstrap: ; ./scripts/bootstrap.sh
@@ -35,6 +35,17 @@ run: build ; open "$$(xcodebuild -project Liner.xcodeproj -scheme Liner -showBui
 
 # Format all Swift sources.
 fmt: ; swiftformat .
+
+# Update App/Resources/Localizable.xcstrings from the interface text in the code (NFR-04).
+# Command-line builds don't do this (only the Xcode editor does), so run it after adding or
+# changing interface text, and commit the catalog. Entries no longer in the code are
+# dropped; translator comments and the plural entries are kept. The export itself lands
+# in DerivedData/Localizations (git-ignored).
+strings: gen
+	xcodebuild -exportLocalizations -project Liner.xcodeproj -scheme Liner \
+		-localizationPath DerivedData/Localizations -exportLanguage en \
+		-derivedDataPath DerivedData >/dev/null
+	@echo "Updated App/Resources/Localizable.xcstrings"
 
 # Ad-hoc sign + package a .dmg (M8).
 package: ; ./scripts/package.sh

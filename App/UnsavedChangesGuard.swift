@@ -52,11 +52,15 @@ enum UnsavedChangesPrompt {
 
     private static func makeAlert() -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Do you want to save the changes you made?"
-        alert.informativeText = "Your changes will be lost if you don't save them."
-        alert.addButton(withTitle: "Save") // first button: default, Return
-        alert.addButton(withTitle: "Cancel") // titled "Cancel": Esc
-        alert.addButton(withTitle: "Don't Save").hasDestructiveAction = true
+        alert.messageText = String(localized: "Do you want to save the changes you made?")
+        alert
+            .informativeText =
+            String(localized: "Your changes will be lost if you don't save them.")
+        alert.addButton(withTitle: String(localized: "Save")) // first button: default, Return
+        // Esc is set explicitly: AppKit gives it to a button titled "Cancel", which a
+        // translated title might not match.
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: String(localized: "Don't Save")).hasDestructiveAction = true
         return alert
     }
 

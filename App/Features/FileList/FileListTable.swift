@@ -17,7 +17,7 @@ struct FileListTable: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let table = NSTableView()
         table.allowsMultipleSelection = true
-        table.setAccessibilityLabel("Files")
+        table.setAccessibilityLabel(String(localized: "Files"))
         table.allowsColumnReordering = true
         table.allowsColumnResizing = true
         table.usesAlternatingRowBackgroundColors = true
