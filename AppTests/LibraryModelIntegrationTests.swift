@@ -3325,3 +3325,97 @@ private func fileCount(under dir: URL) -> Int {
     await model.saveChanges()
     #expect(TagStore.read(url: a)?.tags.first(TagKey.comment) == "Test Artist - Test Album")
 }
+
+// MARK: Field choices (CST-01/02, #4) and subfolders (LIB-01, #6)
+
+/// CST-02: standard Tag Panel fields can be hidden and shown again; custom fields can be
+/// removed. Both survive a relaunch.
+@MainActor
+@Test func tagPanelFieldsCanBeHiddenAndRemoved() throws {
+    let suite = "liner.tests.fields.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = onboardingModel(defaults)
+    #expect(model.tagPanelFieldKeys == ColumnSpec.candidates.map(\.key))
+
+    model.setTagPanelField(TagKey.comment, shown: false)
+    model.addCustomField("narrator")
+    model.addCustomField("mood")
+    model.setTagPanelField("MOOD", shown: false) // removes an added field
+    #expect(!model.tagPanelFieldKeys.contains(TagKey.comment))
+    #expect(model.tagPanelFieldKeys.last == "NARRATOR")
+    #expect(!model.customFieldKeys.contains("MOOD"))
+
+    let reopened = onboardingModel(defaults)
+    #expect(reopened.tagPanelFieldKeys == model.tagPanelFieldKeys)
+
+    // Adding a hidden standard field by name shows it again.
+    reopened.addCustomField("comment")
+    #expect(reopened.isTagPanelFieldShown(TagKey.comment))
+    #expect(!reopened.customFieldKeys.contains(TagKey.comment))
+}
+
+/// CST-01: a custom field can be a column, shows its values, and stays in the Columns
+/// menu after it is removed from the Tag Panel, so the column can still be hidden.
+@MainActor
+@Test func customFieldCanBeAColumn() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
+    let model = Harness.model(backupIn: dir)
+    model.addCustomField("narrator")
+    #expect(model.columnFieldKeys.contains("NARRATOR"))
+
+    await model.loadFiles([url], selectingAll: true)
+    model.setField("NARRATOR", value: "Nora Reader")
+    model.toggleColumn(key: "NARRATOR", title: "Narrator")
+    let column = try #require(model.columns.first { $0.id == "NARRATOR" })
+    #expect(column.displayTitle == "Narrator")
+    #expect(try column.value(for: #require(model.visibleTracks.first)) == "Nora Reader")
+
+    model.removeCustomField("NARRATOR")
+    #expect(model.columnFieldKeys.contains("NARRATOR"))
+    model.toggleColumn(key: "NARRATOR", title: "Narrator")
+    #expect(!model.columnFieldKeys.contains("NARRATOR"))
+}
+
+/// LIB-01: with "Include subfolders" off, opening or dropping a folder takes only the
+/// files directly inside it; the choice persists.
+@MainActor
+@Test func openingAFolderCanSkipSubfolders() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let top = try Harness.copy("sample.mp3", to: dir, named: "top.mp3")
+    let sub = dir.appendingPathComponent("Disc 2")
+    try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+    _ = try Harness.copy("sample.flac", to: sub, named: "inner.flac")
+    let model = Harness.model(backupIn: dir)
+    #expect(model.includesSubfolders)
+
+    await model.openFolder(dir)
+    #expect(model.tracks.count == 2)
+
+    model.includesSubfolders = false
+    await model.openFolder(dir)
+    #expect(model.tracks.map(\.fileName) == [top.lastPathComponent])
+
+    // A drop follows the same choice; a folder holding audio only in a subfolder is refused.
+    await model.loadFiles([])
+    await model.addDropped([dir])
+    #expect(model.tracks.map(\.fileName) == ["top.mp3"])
+    #expect(model.acceptsDrop([sub]))
+    try FileManager.default.removeItem(at: top)
+    #expect(!model.acceptsDrop([dir]))
+}
+
+/// The "Include subfolders" choice survives a relaunch.
+@MainActor
+@Test func includeSubfoldersPersists() throws {
+    let suite = "liner.tests.subfolders.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = onboardingModel(defaults)
+    #expect(model.includesSubfolders)
+    model.includesSubfolders = false
+    #expect(!onboardingModel(defaults).includesSubfolders)
+}

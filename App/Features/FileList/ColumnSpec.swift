@@ -84,6 +84,12 @@ struct ColumnSpec: Identifiable, Equatable, Codable {
         Field(key: TagKey.comment, title: "Comment"),
     ]
 
+    /// The name shown for any field: the built-in label, else the key in title case
+    /// ("NARRATOR" → "Narrator").
+    static func displayName(forKey key: String) -> String {
+        label(forKey: key) ?? key.capitalized
+    }
+
     /// The user-visible name of a built-in tag field, or nil for any other key.
     static func label(forKey key: String) -> String? {
         switch key.uppercased() {
