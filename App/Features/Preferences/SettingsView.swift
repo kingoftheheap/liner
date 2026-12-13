@@ -11,6 +11,14 @@ struct SettingsView: View {
     @State private var message: String = ""
     @State private var messageClear: Task<Void, Never>?
     @Environment(\.openWindow) private var openWindow
+    /// The form's full height, measured from its scroll view.
+    @State private var formHeight: CGFloat?
+
+    /// The form's height, capped to the screen's usable height less the title bar.
+    private var windowHeight: CGFloat {
+        let screen = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
+        return min(formHeight ?? 600, screen - 60)
+    }
 
     var body: some View {
         Form {
@@ -119,11 +127,19 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        // The grouped form is flexible, so the window could be dragged shorter than the
-        // form and cut off "Custom Sources". Fixing the height to the form's fitting
-        // height keeps every section visible.
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(minWidth: 460, idealWidth: 460)
+        // The window is as tall as the form, but never taller than the screen: on a short
+        // display the form scrolls inside a window that fits, instead of running off the
+        // bottom edge (Manage Custom Sources… was out of reach on a 900 pt display).
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentSize.height + geometry.contentInsets.top
+                + geometry.contentInsets.bottom
+        } action: { _, height in
+            formHeight = height
+        }
+        .frame(
+            minWidth: 460, idealWidth: 460,
+            minHeight: windowHeight, idealHeight: windowHeight, maxHeight: windowHeight
+        )
         .onAppear {
             model.refreshCredentialStatus()
             model.loadCustomDefinitions()
