@@ -1345,6 +1345,9 @@ final class LibraryModel {
     /// Awaitable rename: backs up and renames the target files off the main thread,
     /// then reloads from the new locations.
     func performRename(pattern: String, shortenLongNames: Bool = false) async {
+        if !canSave {
+            lastRenamePattern = pattern
+        }
         await performRenames { previewRename(pattern: pattern, shortenLongNames: shortenLongNames) }
     }
 
@@ -1831,6 +1834,8 @@ final class LibraryModel {
     // MARK: First-launch wizard and step guide
 
     private static let taggingModeKey = "onboarding.taggingMode"
+    private static let lastRenamePatternKey = "rename.lastPattern"
+    private static let savedRenamePatternsKey = "rename.savedPatterns"
     private static let showGuideKey = "onboarding.showGuide"
     private static let includeSubfoldersKey = "library.includeSubfolders"
 
@@ -1917,9 +1922,70 @@ final class LibraryModel {
         taggingMode == nil
     }
 
-    /// Rename sheet's starting pattern for the current mode.
+    /// Rename sheet's starting pattern: the last one used to rename (REN-05, #10), else the
+    /// current mode's.
     var renameStartPattern: String {
-        taggingMode?.renamePattern ?? "%artist% - %title%"
+        lastRenamePattern ?? taggingMode?.renamePattern ?? "%artist% - %title%"
+    }
+
+    /// The pattern of the last rename, kept across launches (REN-05).
+    private(set) var lastRenamePattern: String? {
+        didSet {
+            if lastRenamePattern != oldValue {
+                sourceDefaults.set(lastRenamePattern, forKey: Self.lastRenamePatternKey)
+            }
+        }
+    }
+
+    /// Rename patterns the user saved under a name, in the order saved (REN-05). Persisted.
+    private(set) var savedRenamePatterns: [SavedRenamePattern] = [] {
+        didSet {
+            if savedRenamePatterns != oldValue,
+               let data = try? JSONEncoder().encode(savedRenamePatterns)
+            {
+                sourceDefaults.set(data, forKey: Self.savedRenamePatternsKey)
+            }
+        }
+    }
+
+    /// Saves `pattern` under `name`. A saved pattern with the same name (ignoring case) is
+    /// replaced in place. Blank names or patterns are ignored.
+    func saveRenamePattern(name: String, pattern: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !pattern.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let saved = SavedRenamePattern(name: name, pattern: pattern)
+        if let index = savedRenamePatterns.firstIndex(where: {
+            $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }) {
+            savedRenamePatterns[index] = saved
+        } else {
+            savedRenamePatterns.append(saved)
+        }
+    }
+
+    /// True when a saved pattern already has `name` (ignoring case).
+    func hasSavedRenamePattern(named name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return savedRenamePatterns.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    /// Renames the saved pattern at `index`. Refused (false) for a blank name or one another
+    /// saved pattern already has.
+    @discardableResult
+    func renameSavedRenamePattern(at index: Int, to newName: String) -> Bool {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard savedRenamePatterns.indices.contains(index), !name.isEmpty,
+              !savedRenamePatterns.enumerated().contains(where: {
+                  $0.offset != index && $0.element.name.caseInsensitiveCompare(name) == .orderedSame
+              })
+        else { return false }
+        savedRenamePatterns[index].name = name
+        return true
+    }
+
+    func deleteSavedRenamePattern(at index: Int) {
+        guard savedRenamePatterns.indices.contains(index) else { return }
+        savedRenamePatterns.remove(at: index)
     }
 
     /// Guide steps done for the current folder.
@@ -1961,6 +2027,9 @@ final class LibraryModel {
         )
         customFieldKeys = sourceDefaults.stringArray(forKey: Self.customFieldsKey) ?? []
         hiddenTagPanelFields = sourceDefaults.stringArray(forKey: Self.hiddenFieldsKey) ?? []
+        lastRenamePattern = sourceDefaults.string(forKey: Self.lastRenamePatternKey)
+        savedRenamePatterns = sourceDefaults.data(forKey: Self.savedRenamePatternsKey)
+            .flatMap { try? JSONDecoder().decode([SavedRenamePattern].self, from: $0) } ?? []
     }
 
     // MARK: Custom tag sources (SRC-03)
@@ -2090,4 +2159,10 @@ struct PendingFieldEdit: Equatable, Sendable {
     let key: String
     let value: String
     let targets: Set<URL>
+}
+
+/// A rename pattern saved under a name (REN-05).
+struct SavedRenamePattern: Codable, Equatable {
+    var name: String
+    var pattern: String
 }

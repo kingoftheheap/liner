@@ -9,6 +9,12 @@ struct RenameSheet: View {
     @State private var pattern = "%artist% - %title%"
     @State private var shortenLongNames = false
     @FocusState private var patternFocused: Bool
+    /// "Save Pattern As…" (REN-05): the name being typed, and the confirmation shown when
+    /// a saved pattern already has it.
+    @State private var savingPattern = false
+    @State private var saveName = ""
+    @State private var confirmingReplace = false
+    @State private var managingPatterns = false
 
     var body: some View {
         let proposals = model.previewRename(pattern: pattern, shortenLongNames: shortenLongNames)
@@ -25,11 +31,29 @@ struct RenameSheet: View {
                     .textFieldStyle(.roundedBorder)
                     .focused($patternFocused)
                 Menu("Presets") {
-                    ForEach(RenamePattern.presets, id: \.name) { preset in
-                        Button(preset.name) { pattern = preset.pattern }
+                    Section("Built-in") {
+                        ForEach(RenamePattern.presets, id: \.name) { preset in
+                            Button(preset.name) { pattern = preset.pattern }
+                        }
                     }
+                    if !model.savedRenamePatterns.isEmpty {
+                        Section("Saved") {
+                            ForEach(model.savedRenamePatterns, id: \.name) { saved in
+                                Button(saved.name) { pattern = saved.pattern }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Save Pattern As…") {
+                        saveName = ""
+                        savingPattern = true
+                    }
+                    .disabled(pattern.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Manage Saved Patterns…") { managingPatterns = true }
+                        .disabled(model.savedRenamePatterns.isEmpty)
                 }
                 .fixedSize()
+                .help("Pick a built-in or saved pattern, or save this one under a name")
             }
             Text(
                 "Tokens: %title% %artist% %album% %albumartist% %track% %year% %genre% %composer% %chaptertitle%. A “/” creates folders."
@@ -147,5 +171,106 @@ struct RenameSheet: View {
         .presentationSizing(.fitted)
         .defaultFocus($patternFocused, true)
         .onAppear { pattern = model.renameStartPattern }
+        .alert("Save Pattern", isPresented: $savingPattern) {
+            TextField("Name", text: $saveName)
+            Button("Save") {
+                if model.hasSavedRenamePattern(named: saveName) {
+                    confirmingReplace = true
+                } else {
+                    model.saveRenamePattern(name: saveName, pattern: pattern)
+                }
+            }
+            .disabled(saveName.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Saves “\(pattern)” under a name in the Presets menu.")
+        }
+        .confirmationDialog(
+            "Replace the saved pattern “\(saveName.trimmingCharacters(in: .whitespaces))”?",
+            isPresented: $confirmingReplace
+        ) {
+            Button("Replace") { model.saveRenamePattern(name: saveName, pattern: pattern) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: $managingPatterns) {
+            SavedRenamePatternsSheet(model: model)
+        }
+    }
+}
+
+/// Renames and deletes saved rename patterns (REN-05).
+private struct SavedRenamePatternsSheet: View {
+    @Bindable var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Saved Patterns").font(.headline)
+            if model.savedRenamePatterns.isEmpty {
+                Text("No saved patterns.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(Array(model.savedRenamePatterns.enumerated()), id: \.element.name) {
+                        index, saved in
+                        SavedPatternRow(model: model, index: index, saved: saved)
+                    }
+                }
+                .listStyle(.bordered(alternatesRowBackgrounds: true))
+            }
+            HStack {
+                Text("Click a name to rename it. Press Return to keep the new name.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 480, idealWidth: 480, minHeight: 300, idealHeight: 300)
+    }
+}
+
+private struct SavedPatternRow: View {
+    @Bindable var model: LibraryModel
+    let index: Int
+    let saved: SavedRenamePattern
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Name", text: $name)
+                    .textFieldStyle(.plain)
+                    .focused($focused)
+                    .onSubmit(commit)
+                Text(saved.pattern)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(saved.pattern)
+            }
+            Spacer()
+            IconButton("Delete \(saved.name)", systemImage: "trash") {
+                model.deleteSavedRenamePattern(at: index)
+            }
+        }
+        .onAppear { name = saved.name }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused {
+                commit()
+            }
+        }
+    }
+
+    /// Keeps the new name, or puts the old one back when it is blank or already taken.
+    private func commit() {
+        if name != saved.name, !model.renameSavedRenamePattern(at: index, to: name) {
+            name = saved.name
+        }
     }
 }
