@@ -235,3 +235,20 @@ func reportsPositiveDuration(fixture: String) throws {
         try await group.waitForAll()
     }
 }
+
+/// TagWriter saves into a temp copy, and TagLib picks its parser from the file extension. With
+/// a `.tmp` extension TagLib guessed from the contents and opened an MKA or MKV file holding
+/// FLAC audio as FLAC, which dropped its tags and damaged the file. Editing one field through
+/// TagWriter must keep the others, in every format.
+@Test(arguments: Fixtures.all.filter { $0 != "sample.aiff" })
+func tagWriterKeepsOtherFieldsInEveryFormat(fixture: String) throws {
+    let path = try Fixtures.copyToTemp(fixture)
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    try TagWriter.update(path: path, backup: nil) { $0.setValues(["Edited"], forKey: "TITLE") }
+
+    let f = try #require(TagFile.open(path: path), "reopen failed: \(fixture)")
+    #expect(f.values(forKey: "TITLE") == ["Edited"], "\(fixture)")
+    #expect(f.values(forKey: "ARTIST") == ["Test Artist"], "\(fixture): \(f.allKeys())")
+    #expect(f.values(forKey: "ALBUM") == ["Test Album"], "\(fixture)")
+    #expect((f.durationMs ?? 0) > 0, "\(fixture): audio unreadable after the save")
+}
