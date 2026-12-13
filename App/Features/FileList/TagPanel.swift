@@ -1,0 +1,278 @@
+import AppKit
+import MetaCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Inspector for editing the selected files' tags (EDIT-04). Common fields (EDIT-05)
+/// plus any user-added custom fields (CST-02/04). Edits apply to the whole selection
+/// (EDIT-01); a field that differs across the selection shows as "Multiple values"
+/// (EDIT-02) and is left untouched unless the user types into it.
+struct TagPanel: View {
+    @Bindable var model: LibraryModel
+    @State private var newFieldName = ""
+
+    var body: some View {
+        if model.tracks.isEmpty {
+            if model.isLoading {
+                ContentUnavailableView("Loading…", systemImage: "hourglass")
+            } else {
+                ContentUnavailableView("No folder open", systemImage: "folder")
+            }
+        } else if model.selection.isEmpty {
+            ContentUnavailableView(
+                "No Selection",
+                systemImage: "music.note.list",
+                description: Text("Select files in the list to edit their tags.")
+            )
+        } else {
+            Form {
+                CoverArtSection(model: model)
+                Section("Tags — \(model.selection.count) selected") {
+                    ForEach(ColumnSpec.candidates, id: \.key) { field in
+                        TagPanelRow(label: field.label, key: field.key, model: model)
+                    }
+                    ForEach(model.customFieldKeys, id: \.self) { key in
+                        TagPanelRow(label: key.capitalized, key: key, model: model)
+                    }
+                }
+                Section("Add Field") {
+                    HStack {
+                        TextField("Field name", text: $newFieldName)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit(addField)
+                        Button("Add", action: addField)
+                            .disabled(newFieldName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+
+    private func addField() {
+        model.addCustomField(newFieldName)
+        newFieldName = ""
+    }
+}
+
+/// One editable field row. Commits on Return or when focus leaves; resyncs its text
+/// when the selection or underlying value changes (e.g. via undo) while not focused.
+private struct TagPanelRow: View {
+    let label: String
+    let key: String
+    @Bindable var model: LibraryModel
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let state = model.fieldState(key)
+        let display = state.uniformValue ?? ""
+        let isMixed = state == .mixed
+
+        return HStack(spacing: 8) {
+            Text(label)
+                .frame(width: 96, alignment: .trailing)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(label, text: $text, prompt: Text(isMixed ? "Multiple values" : ""))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: text) { _, new in
+                    if focused {
+                        model.notePendingFieldEdit(key, value: new)
+                    }
+                }
+            IconButton("Clear \(label)", systemImage: "xmark.circle.fill") {
+                model.discardPendingFieldEdit(for: key)
+                model.clearField(key)
+                text = ""
+            }
+            .foregroundStyle(.tertiary)
+        }
+        .onAppear { text = display }
+        .onChange(of: display) { _, newValue in
+            if !focused {
+                text = newValue
+            }
+        }
+        .onChange(of: model.tagPanelResetCount) {
+            // The values changed underneath the box (load, Don't Save, Undo/Redo). Drop
+            // any typed text first, so leaving the box commits nothing.
+            model.discardPendingFieldEdit(for: key)
+            focused = false
+            text = model.fieldState(key).uniformValue ?? ""
+        }
+        .onChange(of: focused) { _, nowFocused in
+            if nowFocused {
+                model.focusedTagKey = key
+            } else if model.focusedTagKey == key {
+                model.focusedTagKey = nil
+            }
+            if !nowFocused {
+                commit()
+                text = model.fieldState(key).uniformValue ?? ""
+            }
+        }
+    }
+
+    private func commit() {
+        // The mixed-field rule (don't wipe an untouched mixed field) lives in the model.
+        model.commitPendingFieldEdit()
+    }
+}
+
+/// Cover-art well: shows the focused file's artwork and edits it across the selection
+/// — set via file picker / drag / paste (ART-02), remove (ART-03), export (ART-05).
+private struct CoverArtSection: View {
+    @Bindable var model: LibraryModel
+    @State private var canPaste = NSPasteboard.general.canReadObject(
+        forClasses: [NSImage.self], options: nil
+    )
+    @State private var lastPasteboardChange = NSPasteboard.general.changeCount
+    /// Re-checks the clipboard while the panel is visible (stops when it disappears).
+    private let pasteTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Section("Cover Art") {
+            VStack(spacing: 10) {
+                artwork
+                if let note = coverMixNote {
+                    Label(note, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // One row when the panel is wide enough; two rows at the narrowest panel
+                // width or larger text, so no button label is cut off.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        addButtons
+                        Spacer()
+                        coverButtons
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack { addButtons }
+                        HStack { coverButtons }
+                    }
+                }
+                .controlSize(.small)
+            }
+            .onAppear(perform: refreshPaste)
+            .onReceive(NotificationCenter.default.publisher(
+                for: NSApplication.didBecomeActiveNotification
+            )) { _ in refreshPaste() }
+            .onReceive(pasteTimer) { _ in
+                let count = NSPasteboard.general.changeCount
+                if count != lastPasteboardChange {
+                    refreshPaste()
+                }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard let url = urls.first,
+                      let data = try? Data(contentsOf: url),
+                      LibraryModel.decodedImageType(data) != nil
+                else {
+                    model.alert = AppAlert(
+                        title: String(localized: "Couldn't Use That File"),
+                        message: String(localized: "Drop a PNG or JPEG image.")
+                    )
+                    return false
+                }
+                model.setCover(data)
+                return true
+            }
+        }
+    }
+
+    @ViewBuilder private var addButtons: some View {
+        Button("Set…") { pickImage() }
+        Button("Paste") { pasteImage() }
+            .disabled(!canPaste)
+    }
+
+    @ViewBuilder private var coverButtons: some View {
+        Button("Export…") { exportImage() }
+            .disabled(model.displayedCover == nil)
+        Button("Remove", role: .destructive) { model.confirmingRemoveCover = true }
+            // A mix means some selected file has a cover, even when the first has none.
+            .disabled(model.displayedCover == nil && model.coverMix == nil)
+    }
+
+    /// Says when the selected files' covers aren't all the one shown (#74).
+    private var coverMixNote: String? {
+        switch model.coverMix {
+        case .differ: String(localized: "The selected files have different covers.")
+        case .someMissing where model.displayedCover == nil:
+            String(localized: "Some selected files have a cover.")
+        case .someMissing: String(localized: "Some selected files have no cover.")
+        case nil: nil
+        }
+    }
+
+    @ViewBuilder private var artwork: some View {
+        if let data = model.displayedCover, let image = NSImage(data: data) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .accessibilityLabel("Cover art")
+        } else {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(.quaternary)
+                .frame(height: 160)
+                .overlay {
+                    VStack(spacing: 4) {
+                        Image(systemName: "photo")
+                        Text("No artwork").font(.caption)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("No cover art")
+        }
+    }
+
+    private func pickImage() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.image]
+        panel.prompt = "Set Cover"
+        if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
+            model.setCover(data)
+        }
+    }
+
+    private func refreshPaste() {
+        lastPasteboardChange = NSPasteboard.general.changeCount
+        canPaste = NSPasteboard.general.canReadObject(forClasses: [NSImage.self], options: nil)
+    }
+
+    private func pasteImage() {
+        model.pasteCover()
+        refreshPaste()
+    }
+
+    private func exportImage() {
+        guard let data = model.displayedCover else { return }
+        let export = LibraryModel.coverExport(data)
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [export.type]
+        panel.nameFieldStringValue = export.fileName
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try data.write(to: url)
+            } catch {
+                model.alert = AppAlert(
+                    title: String(localized: "Couldn't Export Cover"),
+                    message: String(
+                        localized: "\(error.localizedDescription) Choose another location and try again."
+                    )
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,4 @@
+module TagKitC {
+    header "TagKitC.h"
+    export *
+}

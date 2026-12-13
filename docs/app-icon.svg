@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A3B66"/><stop offset="1" stop-color="#141E3C"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F8ECD4"/><stop offset="1" stop-color="#EBCF9C"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="upper"><polygon points="0,0 1024,0 0,1024"/></clipPath>
+    <clipPath id="lower"><polygon points="1024,0 1024,1024 0,1024"/></clipPath>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#paper)"/>
+  </g>
+  <g clip-path="url(#tile)">
+    <polygon points="0,0 1024,0 0,1024" fill="url(#night)"/>
+    <!-- upper-left half: record -->
+    <g clip-path="url(#upper)">
+      <circle cx="512" cy="512" r="340" fill="#101010"/>
+      <circle cx="512" cy="512" r="300" fill="none" stroke="#2B2B2B" stroke-width="6"/>
+      <circle cx="512" cy="512" r="255" fill="none" stroke="#2B2B2B" stroke-width="6"/>
+      <circle cx="512" cy="512" r="210" fill="none" stroke="#2B2B2B" stroke-width="6"/>
+      <path d="M 262 410 A 270 270 0 0 1 410 262" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="30" stroke-linecap="round"/>
+      <circle cx="512" cy="512" r="120" fill="#E8642C"/>
+      <circle cx="512" cy="512" r="18" fill="#141E3C"/>
+    </g>
+    <!-- lower-right half: open book -->
+    <g clip-path="url(#lower)">
+      <g transform="translate(512,560) scale(1.85,2.2) translate(-680,-716)">
+        <path d="M680,664 Q596,626 496,642 L496,806 Q596,790 680,828 Q764,790 864,806 L864,642 Q764,626 680,664 Z" fill="#E8642C"/>
+        <path d="M680,646 Q606,604 516,618 L516,780 Q606,768 680,808 Z" fill="#FFFDF6"/>
+        <path d="M680,646 Q754,604 844,618 L844,780 Q754,768 680,808 Z" fill="#F3EDDF"/>
+        <path d="M680,646 L680,808" stroke="#C9B994" stroke-width="3"/>
+        <g stroke="#CDBF9F" stroke-width="5" stroke-linecap="round" fill="none">
+          
+          <path d="M710,672 Q760,652 814,660"/><path d="M710,704 Q760,684 814,692"/><path d="M710,736 Q760,716 814,724"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

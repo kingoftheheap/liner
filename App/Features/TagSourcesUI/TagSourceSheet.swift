@@ -1,0 +1,525 @@
+import MetaCore
+import SwiftUI
+import TagSources
+
+/// Look up a release online and apply its tags/cover art to the selection (SRC-04):
+/// search → pick a result → preview the per-file match (SRC-05) → apply. Follows the
+/// same phase-driven, before→after preview pattern as `QuickActionsPanel` /
+/// `TrackNumberPanel`.
+struct TagSourceSheet: View {
+    @Bindable var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+
+    /// The resolved source for this sheet session, held so search → release → coverArt
+    /// share one instance (and thus one rate limiter) rather than each rebuilding a fresh
+    /// one from `model.availableSources` (SRC-06).
+    @State private var source: (any TagSource)?
+    @State private var selectedSourceID: String = "musicbrainz"
+    /// The sources offered, built once when the sheet appears. Building them on every redraw
+    /// would run Keychain presence checks and create new source instances each time (#48).
+    @State private var sources: [any TagSource] = []
+
+    enum Phase {
+        case search
+        case results
+        case preview
+    }
+
+    @State private var phase: Phase = .search
+    /// In-flight lookups, cancelled on dismiss and when a new one replaces them.
+    @State private var searchTask: Task<Void, Never>?
+    @State private var releaseTask: Task<Void, Never>?
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    @State private var results: [SourceSearchResult] = []
+    @State private var release: SourceRelease?
+    @State private var cover: Data?
+    @State private var plan: MatchPlan?
+    @State private var fields = LibraryModel.ReleaseFieldOptions()
+    @State private var includeCover = true
+    /// Files ticked for apply in duration mode (default: every pair whose length fits).
+    @State private var includedFiles: Set<URL> = []
+    @State private var isLoading = false
+    @State private var loadingLabel = String(localized: "Searching…")
+    @State private var errorText: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Get Tags — \(model.targetScopeLabel(model.actionTargets.count))")
+                .font(.headline)
+
+            switch phase {
+            case .search: searchView
+            case .results: resultsView
+            case .preview: previewView
+            }
+        }
+        .padding(20)
+        // Resizable: never smaller than the original fixed size, so nothing clips at
+        // larger text sizes (NFR-04). A sheet's window is resizable only with
+        // .fitted sizing; without it SwiftUI ignores the max sizes.
+        .frame(
+            minWidth: 700, idealWidth: 700, maxWidth: .infinity,
+            minHeight: 540, idealHeight: 540, maxHeight: .infinity
+        )
+        .presentationSizing(.fitted)
+        .defaultFocus($searchFocused, true)
+        .onAppear {
+            query = defaultQuery()
+            sources = model.availableSources
+            selectedSourceID = model.initialSourceID(in: sources)
+            source = sources.first { $0.id == selectedSourceID }
+            // A pre-filled search runs straight away, so the sheet opens on the results.
+            if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                runSearch()
+            }
+        }
+        .onDisappear { cancelLookups() }
+        .onChange(of: selectedSourceID) {
+            // Keep the instance picked in onAppear (one rate limiter per lookup).
+            guard source?.id != selectedSourceID else { return }
+            source = sources.first { $0.id == selectedSourceID }
+            model.lastSourceID = selectedSourceID
+            // On the results screen, switching source searches it with the same text.
+            if phase == .results, !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                results = [] // don't show the previous source's results under the new one
+                runSearch()
+            }
+        }
+    }
+
+    // MARK: Search
+
+    /// Source picker, search text and Search button, shown on both the search and the
+    /// results screens so a wrong guess can be fixed without going back.
+    private var searchControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Picker("Source", selection: $selectedSourceID) {
+                    ForEach(sources, id: \.id) { available in
+                        Text(available.displayName).tag(available.id)
+                    }
+                }
+                .frame(maxWidth: 220)
+
+                TextField(
+                    selectedSourceID == "audible"
+                        ? "Book title or author"
+                        : "Artist and album, e.g. Radiohead OK Computer",
+                    text: $query
+                )
+                .textFieldStyle(.roundedBorder)
+                .focused($searchFocused)
+                .onSubmit { runSearch() }
+
+                Button("Search") { runSearch() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || isLoading)
+            }
+
+            if !sources.contains(where: { $0.id == "discogs" }) {
+                Text("Add a Discogs token in Settings (⌘,) to search Discogs.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var searchView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            searchControls
+
+            if let errorText {
+                Label(errorText, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+
+            Spacer()
+
+            HStack {
+                if isLoading {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel("Searching")
+                    Text("Searching…").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Cancel", role: .cancel) { cancelLookups(); dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+    }
+
+    private func cancelLookups() {
+        searchTask?.cancel()
+        releaseTask?.cancel()
+    }
+
+    private func runSearch() {
+        guard let source else { return }
+        errorText = nil
+        loadingLabel = String(localized: "Searching…")
+        isLoading = true
+        let text = query
+        searchTask?.cancel()
+        searchTask = Task {
+            do {
+                let found = try await source.search(text)
+                isLoading = false
+                results = found
+                phase = .results
+            } catch is CancellationError {
+                isLoading = false
+            } catch {
+                isLoading = false
+                errorText = SourceErrorMessage.text(
+                    for: error,
+                    sourceName: source.displayName
+                )
+            }
+        }
+    }
+
+    // MARK: Results
+
+    private var resultsView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            searchControls
+
+            if let errorText {
+                Label(errorText, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+
+            if results.isEmpty {
+                if !isLoading {
+                    Text("No matches. Try fewer words, or search by album or book title only.")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(results, id: \.id) { result in
+                            Button { pick(result) } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(result.title).font(.callout)
+                                        Text(result.artist)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if let date = result.date {
+                                        Text(date).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if let trackCount = result.trackCount {
+                                        Text(CountText.tracks(trackCount))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 70, alignment: .trailing)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                            Divider()
+                        }
+                    }
+                }
+                .frame(minHeight: 300)
+                .disabled(isLoading)
+            }
+
+            HStack {
+                if isLoading {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel("Loading")
+                    Text(loadingLabel).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Cancel", role: .cancel) { cancelLookups(); dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+    }
+
+    private func pick(_ result: SourceSearchResult) {
+        guard let source else { return }
+        errorText = nil
+        loadingLabel = String(localized: "Loading release…")
+        isLoading = true
+        releaseTask?.cancel()
+        releaseTask = Task {
+            do {
+                let fetchedRelease = try await source.release(result.id)
+                let art = (includeCover && fetchedRelease.coverArtAvailable)
+                    ? try? await source.coverArt(releaseID: fetchedRelease.id)
+                    : nil
+                // `try?` above swallows a cancellation during the cover fetch.
+                try Task.checkCancellation()
+                isLoading = false
+                release = fetchedRelease
+                cover = art
+                let newPlan = ReleaseMatcher.plan(
+                    release: fetchedRelease,
+                    files: model.actionTargets
+                )
+                plan = newPlan
+                includedFiles = Set(newPlan.pairs.filter { $0.fits != false }.map(\.fileURL))
+                phase = .preview
+            } catch is CancellationError {
+                isLoading = false
+            } catch {
+                isLoading = false
+                errorText = SourceErrorMessage.text(
+                    for: error,
+                    sourceName: source.displayName
+                )
+            }
+        }
+    }
+
+    // MARK: Preview
+
+    @ViewBuilder private var previewView: some View {
+        if let release, let plan {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(release.title).font(.callout).bold()
+                    Text(release.artist).font(.caption).foregroundStyle(.secondary)
+                }
+
+                fieldToggles
+
+                if release.coverArtAvailable {
+                    Toggle("Include cover art", isOn: $includeCover)
+                }
+
+                if let message = modeMessage(plan.mode) {
+                    Label(message, systemImage: "info.circle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                Divider()
+
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(plan.pairs, id: \.fileURL) { pair in
+                            HStack(spacing: 10) {
+                                if showsLengths(plan.mode) {
+                                    Toggle(
+                                        "Include \(pair.fileURL.lastPathComponent)",
+                                        isOn: includedBinding(pair.fileURL)
+                                    )
+                                    .toggleStyle(.checkbox)
+                                    .labelsHidden()
+                                }
+                                HStack(spacing: 10) {
+                                    if pair.fits == false {
+                                        Image(systemName: "exclamationmark.triangle")
+                                            .foregroundStyle(.orange)
+                                            .help("Length doesn't match this chapter")
+                                    }
+                                    if pair.fits == nil, pair.confidence < 0.6 {
+                                        Image(systemName: "exclamationmark.triangle")
+                                            .foregroundStyle(.orange)
+                                            .help("Low-confidence match")
+                                    }
+                                    Text(pair.fileURL.lastPathComponent)
+                                        .frame(width: 200, alignment: .leading)
+                                        .lineLimit(1).truncationMode(.middle)
+                                        .foregroundStyle(.secondary)
+                                        .help(pair.fileURL.lastPathComponent)
+                                    Image(systemName: "arrow.right").font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                        .accessibilityHidden(true)
+                                    Text(pair.track.title)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .lineLimit(1)
+                                        .help(pair.track.title)
+                                    if showsLengths(plan.mode) {
+                                        Text(lengthText(pair, release: release))
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(previewRowLabel(
+                                    pair,
+                                    release: release,
+                                    plan: plan
+                                ))
+                            }
+                            .font(.callout)
+                        }
+
+                        if !plan.unmatchedFiles.isEmpty || !plan.unmatchedTracks.isEmpty {
+                            Divider().padding(.vertical, 4)
+                            if !plan.unmatchedFiles.isEmpty {
+                                Text(
+                                    "\(unmatchedFilesLabel(plan, release: release)) \(plan.unmatchedFiles.map(\.lastPathComponent).joined(separator: ", "))"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                            if !plan.unmatchedTracks.isEmpty {
+                                Text(
+                                    "Unmatched tracks: \(plan.unmatchedTracks.map(\.title).joined(separator: ", "))"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .frame(minHeight: 200)
+
+                HStack {
+                    Text(model.targetScopeLabel(model.actionTargets.count))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Back") { phase = .results }
+                    Button("Cancel", role: .cancel) { cancelLookups(); dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Apply") {
+                        model.applyReleaseMatch(
+                            plan, release: release, fields: fields,
+                            cover: includeCover ? cover : nil,
+                            includedFiles: showsLengths(plan.mode) ? includedFiles : nil
+                        )
+                        dismiss()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canApply(plan))
+                }
+            }
+        } else {
+            Text("No release selected.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var fieldToggles: some View {
+        HStack {
+            Toggle("Title", isOn: $fields.title)
+            Toggle("Artist", isOn: $fields.artist)
+            Toggle("Album", isOn: $fields.album)
+            Toggle("Album Artist", isOn: $fields.albumArtist)
+            Toggle("Date", isOn: $fields.date)
+            Toggle("Track", isOn: $fields.track)
+            if release?.isAudiobook == true {
+                Toggle("Narrator → Composer", isOn: $fields.narrator)
+            } else {
+                Toggle("Disc", isOn: $fields.disc)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .font(.caption)
+    }
+
+    // MARK: Helpers
+
+    /// Prefill from the selection's common ARTIST + ALBUM, so a typical lookup needs
+    /// no typing.
+    private func defaultQuery() -> String {
+        let targets = model.actionTargets
+        let artist = targets.compactMap { $0.tags.first(TagKey.artist) }.first
+        let album = targets.compactMap { $0.tags.first(TagKey.album) }.first
+        if artist == nil, album == nil {
+            return FilenameHints.searchQuery(from: targets.map(\.url)) ?? ""
+        }
+        return [artist, album].compactMap(\.self).joined(separator: " ")
+    }
+
+    private func includedBinding(_ url: URL) -> Binding<Bool> {
+        Binding(
+            get: { includedFiles.contains(url) },
+            set: { on in
+                if on {
+                    includedFiles.insert(url)
+                } else {
+                    includedFiles.remove(url)
+                }
+            }
+        )
+    }
+
+    private func modeMessage(_ mode: MatchMode) -> String? {
+        switch mode {
+        case .bookLevelOnly(.noChapters):
+            String(localized: "No chapter list available for this book.")
+        case .bookLevelOnly(.chaptersDoNotFit):
+            String(
+                localized: "These files don't line up with the book's chapters — only book details and track order will be written."
+            )
+        case .byChapterGroups:
+            String(localized: "Each file holds several chapters.")
+        case .byTagsOrOrder, .byDuration:
+            nil
+        }
+    }
+
+    /// One VoiceOver sentence for a preview row (the include checkbox stays separate).
+    private func previewRowLabel(_ pair: MatchPair, release: SourceRelease,
+                                 plan: MatchPlan) -> String
+    {
+        var label =
+            String(localized: "\(pair.fileURL.lastPathComponent), becomes \(pair.track.title)")
+        if pair.fits == false {
+            label += ", " + String(localized: "Length doesn't match this chapter")
+        } else if pair.fits == nil, pair.confidence < 0.6 {
+            label += ", " + String(localized: "Low-confidence match")
+        }
+        if showsLengths(plan.mode) {
+            let length = lengthText(pair, release: release)
+            if !length.isEmpty {
+                label += ", \(length)"
+            }
+        }
+        return label
+    }
+
+    private func showsLengths(_ mode: MatchMode) -> Bool {
+        mode == .byDuration || mode == .byChapterGroups
+    }
+
+    private func canApply(_ plan: MatchPlan) -> Bool {
+        if case .bookLevelOnly = plan.mode {
+            return true
+        }
+        return !plan.pairs.isEmpty
+    }
+
+    /// For an audiobook, unmatched files still get book details and cover (any mode).
+    private func unmatchedFilesLabel(_: MatchPlan, release: SourceRelease) -> String {
+        if release.isAudiobook {
+            return String(
+                localized: "Unmatched files (book details and cover only, no chapter title):"
+            )
+        }
+        return String(localized: "Unmatched files:")
+    }
+
+    /// "file / chapter" lengths; empty when either length is missing.
+    private func lengthText(_ pair: MatchPair, release _: SourceRelease) -> String {
+        let fileMs = model.actionTargets.first { $0.url == pair.fileURL }?.durationMs
+        guard let fileMs, let chapterMs = pair.track.durationMs else {
+            return ""
+        }
+        return "\(clock(fileMs)) / \(clock(chapterMs))"
+    }
+
+    private func clock(_ ms: Int) -> String {
+        let total = ms / 1000
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0
+            ? String(format: "%d:%02d:%02d", h, m, s)
+            : String(format: "%02d:%02d", m, s)
+    }
+}

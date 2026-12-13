@@ -1,0 +1,9 @@
+{ "id": 249504, "title": "Whenever You Need Somebody", "year": 1987,
+  "artists": [ { "name": "Rick Astley", "join": "" } ],
+  "images": [ { "type": "primary", "resource_url": "https://i.discogs.com/primary.jpg" },
+              { "type": "secondary", "resource_url": "https://i.discogs.com/back.jpg" } ],
+  "tracklist": [
+    { "position": "", "type_": "heading", "title": "Side A" },
+    { "position": "A1", "type_": "track", "title": "Never Gonna Give You Up" },
+    { "position": "A2", "type_": "track", "title": "Whenever You Need Somebody" },
+    { "position": "B1", "type_": "track", "title": "Together Forever" } ] }

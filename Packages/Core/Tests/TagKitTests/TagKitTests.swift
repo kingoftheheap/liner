@@ -1,0 +1,211 @@
+import Foundation
+import MetaCore
+import Testing
+@testable import TagKit
+
+/// Locates and copies the committed audio fixtures (one per format family).
+enum Fixtures {
+    /// repo-root `Fixtures/`, resolved relative to this source file.
+    static let directory: URL = .init(fileURLWithPath: #filePath)
+        .deletingLastPathComponent() // TagKitTests
+        .appendingPathComponent("../../../../Fixtures")
+        .standardizedFileURL
+
+    /// Every `sample.*` fixture, e.g. `sample.mp3`. Drives the parameterized tests.
+    static let all: [String] = ((try? FileManager.default
+            .contentsOfDirectory(atPath: directory.path)) ?? [])
+        .filter { $0.hasPrefix("sample.") }
+        .sorted()
+
+    /// Every `untagged.*` fixture: the same formats with no tag fields (FMT-04).
+    static let untagged: [String] = ((try? FileManager.default
+            .contentsOfDirectory(atPath: directory.path)) ?? [])
+        .filter { $0.hasPrefix("untagged.") }
+        .sorted()
+
+    /// Copies a fixture to a unique temp path (extension preserved — TagLib selects
+    /// its parser by extension). Caller removes it.
+    static func copyToTemp(_ name: String) throws -> String {
+        let dst = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(UUID().uuidString)-\(name)")
+        try FileManager.default.copyItem(at: directory.appendingPathComponent(name), to: dst)
+        return dst.path
+    }
+}
+
+/// A 1x1 PNG — smallest valid image, enough to verify cover-art byte round-trips.
+private let onePixelPNG = Data([
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+    0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE, 0x00, 0x00, 0x00,
+    0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00,
+    0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D, 0xB0, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+])
+
+@Test func fixturesArePresent() {
+    #expect(Fixtures.all.count >= 8, "expected one fixture per format; found \(Fixtures.all)")
+    #expect(Fixtures.untagged.count >= 8, "expected one untagged fixture per format")
+}
+
+/// Write text fields with the engine, then read them back across a reopen — and
+/// confirm an unrelated field survives a later single-field edit (FMT-03, TAG-07).
+@Test(arguments: Fixtures.all)
+func textRoundTripAndPreserve(fixture: String) throws {
+    let path = try Fixtures.copyToTemp(fixture)
+    defer { try? FileManager.default.removeItem(atPath: path) }
+
+    do {
+        let f = try #require(TagFile.open(path: path), "open failed: \(fixture)")
+        f.setValues(["Title A"], forKey: "TITLE")
+        f.setValues(["Artist A"], forKey: "ARTIST")
+        f.setValues(["Album A"], forKey: "ALBUM")
+        #expect(f.save(), "save failed: \(fixture)")
+    }
+
+    do {
+        let f = try #require(TagFile.open(path: path))
+        #expect(f.values(forKey: "TITLE").first == "Title A", "\(fixture)")
+        #expect(f.values(forKey: "ARTIST").first == "Artist A", "\(fixture)")
+        #expect(f.values(forKey: "ALBUM").first == "Album A", "\(fixture)")
+    }
+
+    let unicodeTitle = "Title B — Ünïcödé ⟂ 日本語"
+    do {
+        let f = try #require(TagFile.open(path: path))
+        f.setValues([unicodeTitle], forKey: "TITLE") // touch only TITLE
+        #expect(f.save())
+    }
+
+    do {
+        let f = try #require(TagFile.open(path: path))
+        #expect(f.values(forKey: "TITLE").first == unicodeTitle, "unicode round-trip: \(fixture)")
+        #expect(f.values(forKey: "ARTIST").first == "Artist A", "artist not preserved: \(fixture)")
+        #expect(f.values(forKey: "ALBUM").first == "Album A", "album not preserved: \(fixture)")
+    }
+}
+
+/// Embed cover art, read it back byte-for-byte, and confirm it survives a later
+/// text-only write (ART-01/02 + the picture half of FMT-03).
+@Test(arguments: Fixtures.all)
+func coverRoundTripAndPreserve(fixture: String) throws {
+    let path = try Fixtures.copyToTemp(fixture)
+    defer { try? FileManager.default.removeItem(atPath: path) }
+
+    do {
+        let f = try #require(TagFile.open(path: path))
+        #expect(f.setCover(onePixelPNG, mimeType: "image/png"), "setCover failed: \(fixture)")
+        f.setValues(["Has Art"], forKey: "ARTIST")
+        #expect(f.save())
+    }
+
+    do {
+        let f = try #require(TagFile.open(path: path))
+        let cover = try #require(f.cover(), "no cover after save: \(fixture)")
+        #expect(cover.data == onePixelPNG, "cover bytes differ: \(fixture)")
+    }
+
+    // A text-only edit must not drop the embedded picture.
+    do {
+        let f = try #require(TagFile.open(path: path))
+        f.setValues(["New Title"], forKey: "TITLE")
+        #expect(f.save())
+    }
+
+    do {
+        let f = try #require(TagFile.open(path: path))
+        #expect(f.values(forKey: "TITLE").first == "New Title", "\(fixture)")
+        let cover = try #require(f.cover(), "cover dropped by text write: \(fixture)")
+        #expect(cover.data == onePixelPNG, "\(fixture)")
+    }
+}
+
+/// The atomic writer applies edits, swaps the file in place (NFR-02), and backs up
+/// the original first.
+@Test func atomicWriterReplacesOriginalAndBacksUp() throws {
+    let path = try Fixtures.copyToTemp("sample.flac")
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    let backupRoot = FileManager.default.temporaryDirectory
+        .appendingPathComponent("twbk-\(UUID().uuidString)")
+    let store = BackupStore(root: backupRoot)
+    defer { try? FileManager.default.removeItem(at: backupRoot) }
+
+    try TagWriter.update(path: path, backup: store) {
+        $0.setValues(["Atomic Write"], forKey: "TITLE")
+    }
+
+    let f = try #require(TagFile.open(path: path))
+    #expect(f.values(forKey: "TITLE").first == "Atomic Write")
+
+    let backups = FileManager.default
+        .enumerator(at: backupRoot, includingPropertiesForKeys: nil)?
+        .allObjects.compactMap { $0 as? URL }.filter { $0.pathExtension == "bak" } ?? []
+    #expect(backups.count == 1)
+}
+
+/// A file TagLib can't open is reported as "could not be opened", not "could not be
+/// saved", and leaves no temp copy behind.
+@Test func writerReportsUnopenableFileAsOpenFailed() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tw-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("notes.txt")
+    try Data("not audio".utf8).write(to: url)
+
+    let error = #expect(throws: TagWriter.WriteError.self) {
+        try TagWriter.update(path: url.path, backup: nil) { _ in }
+    }
+    guard case .openFailed = error else {
+        Issue.record("expected openFailed, got \(String(describing: error))")
+        return
+    }
+    #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["notes.txt"])
+}
+
+@Test func openRejectsMissingAndNonAudioFiles() throws {
+    #expect(TagFile.open(path: "/nonexistent/path/nope.mp3") == nil)
+
+    let textPath = FileManager.default.temporaryDirectory
+        .appendingPathComponent("\(UUID().uuidString).txt")
+    try "not audio".write(to: textPath, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: textPath) }
+    #expect(TagFile.open(path: textPath.path) == nil)
+}
+
+@Test(arguments: Fixtures.all)
+func reportsPositiveDuration(fixture: String) throws {
+    let path = try Fixtures.copyToTemp(fixture)
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    let track = try #require(TagStore.read(url: URL(fileURLWithPath: path)))
+    #expect((track.durationMs ?? 0) > 0, "\(fixture)")
+}
+
+/// Guards the TagLib lazy-map warm-up in `TagKitC`: many tasks open, write and
+/// re-read MP4 files at once. Before the warm-up, first concurrent use of
+/// `MP4::ItemFactory` raced on its lazily built maps and crashed (SIGSEGV in
+/// `nameForPropertyKey`). The singleton initializes once per process, so this
+/// documents the guarantee rather than reliably failing without the fix.
+@Test func concurrentMP4ReadWriteIsSafe() async throws {
+    let total = 200
+    let lanes = 16
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for lane in 0..<lanes {
+            group.addTask {
+                for i in stride(from: lane, to: total, by: lanes) {
+                    let path = try Fixtures.copyToTemp("sample.m4a")
+                    defer { try? FileManager.default.removeItem(atPath: path) }
+                    let f = try #require(TagFile.open(path: path))
+                    f.setValues(["Title \(i)"], forKey: TagKey.title)
+                    f.setValues(["Artist \(i)"], forKey: TagKey.artist)
+                    f.setValues(["\(i % 9 + 1)/12"], forKey: TagKey.track)
+                    #expect(f.save())
+                    let again = try #require(TagFile.open(path: path))
+                    #expect(again.values(forKey: TagKey.title).first == "Title \(i)")
+                    #expect(again.values(forKey: TagKey.artist).first == "Artist \(i)")
+                    #expect(again.values(forKey: TagKey.track).first == "\(i % 9 + 1)/12")
+                }
+            }
+        }
+        try await group.waitForAll()
+    }
+}

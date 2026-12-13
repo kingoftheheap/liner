@@ -1,0 +1,16 @@
+{
+  "results": [
+    {
+      "id": "abc123",
+      "title": "  Random Access Memories  ",
+      "artist": { "name": "Daft Punk" },
+      "date": "2013-05-17",
+      "trackCount": 13
+    },
+    {
+      "id": "def456",
+      "title": "Discovery",
+      "artist": { "name": "Daft Punk" }
+    }
+  ]
+}

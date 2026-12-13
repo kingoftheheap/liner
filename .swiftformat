@@ -1,0 +1,6 @@
+--swiftversion 6.0
+--indent 4
+--maxwidth 100
+--self remove
+--importgrouping testable-bottom
+--exclude Vendor,.build,DerivedData,**/.build

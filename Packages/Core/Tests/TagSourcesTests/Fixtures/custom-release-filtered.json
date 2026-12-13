@@ -1,0 +1,10 @@
+{
+  "title": "Random Access Memories",
+  "artist": { "name": "Daft Punk" },
+  "date": "2013-05-17",
+  "tracks": [
+    { "kind": "album", "title": "", "artist": "Daft Punk" },
+    { "kind": "track", "title": "Give Life Back to Music", "artist": "Daft Punk" },
+    { "kind": "track", "title": "The Game of Love", "artist": "Daft Punk" }
+  ]
+}

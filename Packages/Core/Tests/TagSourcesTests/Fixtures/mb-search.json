@@ -1,0 +1,22 @@
+{
+  "count": 2,
+  "offset": 0,
+  "releases": [
+    {
+      "id": "r1-mbid",
+      "score": 100,
+      "title": "25",
+      "date": "2015-11-20",
+      "track-count": 3,
+      "artist-credit": [ { "name": "Adele", "joinphrase": "" } ]
+    },
+    {
+      "id": "r2-mbid",
+      "score": 80,
+      "title": "25 (Deluxe)",
+      "date": "2015",
+      "track-count": 3,
+      "artist-credit": [ { "name": "Adele", "joinphrase": "" } ]
+    }
+  ]
+}

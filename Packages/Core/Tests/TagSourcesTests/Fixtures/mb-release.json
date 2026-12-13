@@ -1,0 +1,31 @@
+{
+  "id": "r1-mbid",
+  "title": "25",
+  "date": "2015-11-20",
+  "artist-credit": [ { "name": "Adele", "joinphrase": "" } ],
+  "cover-art-archive": { "front": true, "count": 1 },
+  "media": [
+    {
+      "position": 1,
+      "track-count": 3,
+      "tracks": [
+        {
+          "position": 1,
+          "number": "1",
+          "title": "Hello",
+          "artist-credit": [ { "name": "Adele", "joinphrase": "" } ]
+        },
+        {
+          "position": 2,
+          "number": "2",
+          "title": "Send My Love"
+        },
+        {
+          "position": 3,
+          "number": "3",
+          "title": "Water Under the Bridge"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "my-source",
+  "displayName": "My Source",
+  "search": {
+    "urlTemplate": "https://api.example.com/search?q={query}",
+    "headers": { "Accept": "application/json" },
+    "resultsPath": "results[]",
+    "fields": {
+      "id": { "path": "id", "transforms": [] },
+      "title": { "path": "title", "transforms": [] },
+      "artist": { "path": "artist.name", "transforms": [] },
+      "date": { "path": "date", "transforms": [] },
+      "trackCount": { "path": "trackCount", "transforms": [] }
+    },
+    "resultsFilter": []
+  },
+  "release": {
+    "urlTemplate": "https://api.example.com/release/{id}",
+    "headers": {},
+    "resultsPath": "tracks[]",
+    "fields": {
+      "title": { "path": "title", "transforms": [] },
+      "artist": { "path": "artist.name", "transforms": [] },
+      "date": { "path": "date", "transforms": [] },
+      "track.position": { "path": "position", "transforms": [] },
+      "track.title": { "path": "title", "transforms": [] },
+      "track.artist": { "path": "artist", "transforms": [] },
+      "track.disc": { "path": "discNumber", "transforms": [] }
+    },
+    "resultsFilter": []
+  },
+  "cover": { "path": { "path": "images[0].url", "transforms": [] } },
+  "auth": { "placement": "header", "name": "Authorization", "format": "Bearer {secret}", "required": true },
+  "minRequestInterval": 1.0
+}

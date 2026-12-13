@@ -1,0 +1,11 @@
+{
+  "title": "Random Access Memories",
+  "artist": { "name": "Daft Punk" },
+  "date": "2013-05-17",
+  "tracks": [
+    { "position": 1, "title": "Give Life Back to Music", "artist": "Daft Punk", "discNumber": 1 },
+    { "title": "The Game of Love", "artist": "Daft Punk" },
+    { "position": 5, "title": "Giorgio by Moroder" }
+  ],
+  "images": [{ "url": "https://images.example.com/cover.jpg" }]
+}

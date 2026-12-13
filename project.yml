@@ -1,0 +1,68 @@
+name: Liner
+options:
+  bundleIdPrefix: app.local.liner
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEAD_CODE_STRIPPING: YES
+    CODE_SIGN_IDENTITY: "-"          # ad-hoc (PLT-05)
+    CODE_SIGN_STYLE: Manual
+packages:
+  Core:
+    path: Packages/Core
+targets:
+  Liner:
+    type: application
+    platform: macOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        LSMinimumSystemVersion: "15.0"
+        CFBundleDisplayName: Liner
+        NSHighResolutionCapable: true
+    dependencies:
+      - package: Core
+        product: TagKit
+      - package: Core
+        product: MetaCore
+      - package: Core
+        product: TagSources
+    # TagLib link/header flags live solely in Packages/Core/Package.swift; the
+    # package's linkerSettings propagate to this app target's final link.
+  LinerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Liner
+      - package: Core
+        product: MetaCore
+      - package: Core
+        product: TagKit
+      - package: Core
+        product: TagSources
+schemes:
+  Liner:
+    build:
+      targets:
+        Liner: all
+        LinerTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LinerTests
+    profile:
+      config: Release
+    archive:
+      config: Release
