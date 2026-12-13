@@ -25,8 +25,15 @@ public enum TagWriter {
         let fm = FileManager.default
         try FileSafety.assertNotSymlink(url) // don't write tags through a link (NFR-06)
         if let backup { try backup.backup(url) }
-        let tmp = url.deletingLastPathComponent()
-            .appendingPathComponent(".\(url.lastPathComponent).liner-\(UUID().uuidString).tmp")
+        // The temp copy keeps the file's extension last: TagLib picks its parser from the
+        // extension, and without one it guesses from the contents, which opened MKA and MKV
+        // files holding FLAC audio as FLAC and damaged them. Hidden, so a leftover copy
+        // isn't listed by the scanner.
+        let ext = url.pathExtension
+        let tmp = url.deletingLastPathComponent().appendingPathComponent(
+            ".\(url.lastPathComponent).liner-\(UUID().uuidString).tmp" +
+                (ext.isEmpty ? "" : ".\(ext)")
+        )
 
         try fm.copyItem(at: url, to: tmp)
         var cleanupTmp = true
