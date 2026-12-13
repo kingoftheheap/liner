@@ -27,6 +27,10 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Show step guide after opening a folder", isOn: $model.showsGuide)
+                Toggle(
+                    "Include subfolders when opening or dropping a folder",
+                    isOn: $model.includesSubfolders
+                )
             }
 
             Section {

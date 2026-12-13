@@ -217,6 +217,15 @@ final class LibraryModel {
         }
     }
 
+    /// Standard fields the user hid from the Tag Panel (CST-02). Persisted.
+    private(set) var hiddenTagPanelFields: [String] = [] {
+        didSet {
+            if hiddenTagPanelFields != oldValue {
+                sourceDefaults.set(hiddenTagPanelFields, forKey: Self.hiddenFieldsKey)
+            }
+        }
+    }
+
     private let store = TagStore()
     /// Where originals are backed up before writes (injectable for tests).
     var backupStore = BackupStore()
@@ -234,6 +243,7 @@ final class LibraryModel {
 
     private static let columnsDefaultsKey = "fileList.columns.v1"
     private static let customFieldsKey = "tagPanel.customFields"
+    private static let hiddenFieldsKey = "tagPanel.hiddenFields"
 
     init() {
         columns = ColumnSpec.defaults
@@ -277,14 +287,17 @@ final class LibraryModel {
     /// Tag Panel can edit them straight away. Discards unsaved edits: the UI goes through
     /// `requestOpenFolder`, which asks first.
     func openFolder(_ url: URL) async {
-        await loadFiles(AudioLibraryScanner.scan(directory: url), selectingAll: true)
+        await loadFiles(
+            AudioLibraryScanner.scan(directory: url, recursive: includesSubfolders),
+            selectingAll: true
+        )
     }
 
     /// Merges a Finder drop (files and/or folders) into the current list (LIB-02) and
     /// selects every listed file. Re-reads every file, so unsaved edits are lost: the UI
     /// goes through `requestDrop`, which asks first.
     func addDropped(_ urls: [URL]) async {
-        let incoming = AudioLibraryScanner.expand(urls)
+        let incoming = AudioLibraryScanner.expand(urls, recursive: includesSubfolders)
         var merged = tracks.map(\.url)
         let known = Set(merged.map(\.path))
         for url in incoming where !known.contains(url.path) {
@@ -326,7 +339,7 @@ final class LibraryModel {
     /// True when a Finder drop holds at least one supported audio file. The drop handler
     /// refuses other drops, so nothing reloads and no prompt appears.
     func acceptsDrop(_ urls: [URL]) -> Bool {
-        AudioLibraryScanner.containsSupportedAudio(urls)
+        AudioLibraryScanner.containsSupportedAudio(urls, recursive: includesSubfolders)
     }
 
     /// True when `requestDrop` would act on this drop: no prompt is up, Quit is not
@@ -571,13 +584,47 @@ final class LibraryModel {
         editing.setField(key, values: [], targets: targets ?? editTargets)
     }
 
-    /// Adds an arbitrary field to the Tag Panel for editing (CST-04).
+    /// Adds an arbitrary field to the Tag Panel for editing (CST-04). Adding a hidden
+    /// standard field shows it again.
     func addCustomField(_ key: String) {
         let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !normalized.isEmpty,
-              !customFieldKeys.contains(normalized),
-              !ColumnSpec.candidates.contains(where: { $0.key == normalized }) else { return }
+        guard !normalized.isEmpty, !customFieldKeys.contains(normalized) else { return }
+        if ColumnSpec.candidates.contains(where: { $0.key == normalized }) {
+            hiddenTagPanelFields.removeAll { $0 == normalized }
+            return
+        }
         customFieldKeys.append(normalized)
+    }
+
+    /// Takes a custom field off the Tag Panel (CST-02). The tag itself stays in the files,
+    /// and a column showing it stays until the user hides it.
+    func removeCustomField(_ key: String) {
+        customFieldKeys.removeAll { $0 == key }
+    }
+
+    /// The fields the Tag Panel shows (CST-02): the standard ones not hidden, then the
+    /// custom ones, in the order added.
+    var tagPanelFieldKeys: [String] {
+        ColumnSpec.candidates.map(\.key).filter { !hiddenTagPanelFields.contains($0) }
+            + customFieldKeys
+    }
+
+    func isTagPanelFieldShown(_ key: String) -> Bool {
+        tagPanelFieldKeys.contains(key)
+    }
+
+    /// Shows or hides a standard field in the Tag Panel; for a custom field, hiding removes
+    /// it (CST-02).
+    func setTagPanelField(_ key: String, shown: Bool) {
+        if customFieldKeys.contains(key) {
+            if !shown {
+                removeCustomField(key)
+            }
+        } else if shown {
+            hiddenTagPanelFields.removeAll { $0 == key }
+        } else if !hiddenTagPanelFields.contains(key) {
+            hiddenTagPanelFields.append(key)
+        }
     }
 
     // MARK: Cover art (ART-01/02/03/05)
@@ -1644,6 +1691,18 @@ final class LibraryModel {
         columns.contains { $0.id == id }
     }
 
+    /// Fields offered in the Columns menu (CST-01): the standard ones, then the Tag
+    /// Panel's custom fields, then any other field that is a column now (a custom field
+    /// removed from the Tag Panel), so every column can still be hidden.
+    var columnFieldKeys: [String] {
+        var keys = ColumnSpec.candidates.map(\.key)
+        let tagColumns = columns.filter { $0.kind == .tag }.map(\.id)
+        for key in customFieldKeys + tagColumns where !keys.contains(key) {
+            keys.append(key)
+        }
+        return keys
+    }
+
     func toggleColumn(key: String, title: String) {
         if let index = columns.firstIndex(where: { $0.id == key }) {
             guard columns.count > 1 else { return } // keep at least one column
@@ -1773,6 +1832,7 @@ final class LibraryModel {
 
     private static let taggingModeKey = "onboarding.taggingMode"
     private static let showGuideKey = "onboarding.showGuide"
+    private static let includeSubfoldersKey = "library.includeSubfolders"
 
     /// What the user tags; nil until the wizard is answered. Persisted in `sourceDefaults`.
     var taggingMode: TaggingMode? {
@@ -1784,6 +1844,16 @@ final class LibraryModel {
     }
 
     /// Whether the step guide appears after opening a folder. Persisted in `sourceDefaults`.
+    /// Opening or dropping a folder also takes the files in its subfolders (LIB-01, #6).
+    /// Set from the Open panel's checkbox and Settings; persisted.
+    var includesSubfolders = true {
+        didSet {
+            if includesSubfolders != oldValue {
+                sourceDefaults.set(includesSubfolders, forKey: Self.includeSubfoldersKey)
+            }
+        }
+    }
+
     var showsGuide = true {
         didSet {
             if showsGuide != oldValue {
@@ -1874,6 +1944,8 @@ final class LibraryModel {
         taggingMode = sourceDefaults.string(forKey: Self.taggingModeKey)
             .flatMap(TaggingMode.init(rawValue:))
         showsGuide = sourceDefaults.object(forKey: Self.showGuideKey) as? Bool ?? true
+        includesSubfolders = sourceDefaults.object(forKey: Self.includeSubfoldersKey) as? Bool
+            ?? true
         backupsToKeep = sourceDefaults.object(forKey: Self.backupsToKeepKey) as? Int
             ?? Self.defaultBackupsToKeep
         backupsEnabled = sourceDefaults.object(forKey: Self.backupsEnabledKey) as? Bool ?? true
@@ -1888,6 +1960,7 @@ final class LibraryModel {
             removeID3v1: sourceDefaults.bool(forKey: Self.removeID3v1Setting)
         )
         customFieldKeys = sourceDefaults.stringArray(forKey: Self.customFieldsKey) ?? []
+        hiddenTagPanelFields = sourceDefaults.stringArray(forKey: Self.hiddenFieldsKey) ?? []
     }
 
     // MARK: Custom tag sources (SRC-03)

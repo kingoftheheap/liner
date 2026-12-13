@@ -28,14 +28,20 @@ struct TagPanel: View {
             Form {
                 CoverArtSection(model: model)
                 Section("Tags — \(model.selection.count) selected") {
-                    ForEach(ColumnSpec.candidates, id: \.key) { field in
-                        TagPanelRow(label: field.label, key: field.key, model: model)
-                    }
-                    ForEach(model.customFieldKeys, id: \.self) { key in
-                        TagPanelRow(label: key.capitalized, key: key, model: model)
+                    ForEach(model.tagPanelFieldKeys, id: \.self) { key in
+                        TagPanelRow(
+                            label: ColumnSpec.displayName(forKey: key), key: key, model: model
+                        )
+                        .contextMenu {
+                            Button(model.customFieldKeys.contains(key)
+                                ? "Remove Field" : "Hide Field")
+                            {
+                                model.setTagPanelField(key, shown: false)
+                            }
+                        }
                     }
                 }
-                Section("Add Field") {
+                Section("Fields") {
                     HStack {
                         TextField("Field name", text: $newFieldName)
                             .textFieldStyle(.roundedBorder)
@@ -43,6 +49,19 @@ struct TagPanel: View {
                         Button("Add", action: addField)
                             .disabled(newFieldName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
+                    Menu("Show or Hide Fields") {
+                        ForEach(ColumnSpec.candidates.map(\.key) + model.customFieldKeys,
+                                id: \.self)
+                        { key in
+                            Toggle(ColumnSpec.displayName(forKey: key), isOn: Binding(
+                                get: { model.isTagPanelFieldShown(key) },
+                                set: { model.setTagPanelField(key, shown: $0) }
+                            ))
+                        }
+                    }
+                    .help(
+                        "Choose the fields this panel shows. Unticking an added field removes it; its values stay in the files."
+                    )
                 }
             }
             .formStyle(.grouped)

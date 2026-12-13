@@ -220,7 +220,20 @@ func presentOpenFolder(_ model: LibraryModel) {
     panel.allowsMultipleSelection = false
     panel.prompt = "Open"
     panel.message = "Choose a folder of audio files"
+    // LIB-01 (#6): the folder alone, or with its subfolders. Remembered, and also in
+    // Settings, because drops follow the same choice.
+    let subfolders = NSButton(
+        checkboxWithTitle: String(localized: "Include subfolders"), target: nil, action: nil
+    )
+    subfolders.state = model.includesSubfolders ? .on : .off
+    let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 36))
+    subfolders.frame.origin = NSPoint(x: 16, y: 9)
+    subfolders.sizeToFit()
+    accessory.addSubview(subfolders)
+    panel.accessoryView = accessory
+    panel.isAccessoryViewDisclosed = true
     if panel.runModal() == .OK, let url = panel.url {
+        model.includesSubfolders = subfolders.state == .on
         Task { await model.requestOpenFolder(url) }
     }
 }
@@ -641,10 +654,16 @@ private struct ColumnsMenuItems: View {
     let model: LibraryModel
 
     var body: some View {
-        ForEach(ColumnSpec.candidates, id: \.key) { candidate in
-            Toggle(candidate.label, isOn: Binding(
-                get: { model.hasColumn(candidate.key) },
-                set: { _ in model.toggleColumn(key: candidate.key, title: candidate.title) }
+        ForEach(model.columnFieldKeys, id: \.self) { key in
+            Toggle(ColumnSpec.displayName(forKey: key), isOn: Binding(
+                get: { model.hasColumn(key) },
+                set: { _ in
+                    model.toggleColumn(
+                        key: key,
+                        title: ColumnSpec.candidates.first { $0.key == key }?.title
+                            ?? key.capitalized
+                    )
+                }
             ))
         }
     }
