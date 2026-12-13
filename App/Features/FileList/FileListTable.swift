@@ -136,7 +136,8 @@ struct FileListTable: NSViewRepresentable {
                 let spec = model.columns.first { $0.id == id.rawValue }
                 let editable = spec?.kind == .tag
                 let numeric = spec?.isNumeric == true
-                let field = NSTextField()
+                // Clicking a tag cell to edit it selects the whole value.
+                let field: NSTextField = editable ? SelectAllOnClickTextField() : NSTextField()
                 field.isBordered = false
                 field.drawsBackground = false
                 field.lineBreakMode = .byTruncatingTail
@@ -253,13 +254,18 @@ struct FileListTable: NSViewRepresentable {
         }
 
         /// Refreshes anything a skipped update left stale while the cell was editing
-        /// (on Return, and on Esc so the row shows the stored value again).
+        /// (on Return, and on Esc so the row shows the stored value again). Runs in the
+        /// default run-loop mode only: when a click on another row ends the edit, the table
+        /// is still tracking that click, and a reload then would drop the new row's selection
+        /// and put back the old one.
         private func refreshAfterEditing() {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let table, table.editedRow < 0 else { return }
-                tracks = model.visibleTracks
-                table.reloadData()
-                syncSelection()
+            RunLoop.main.perform(inModes: [.default]) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, let table = self.table, table.editedRow < 0 else { return }
+                    self.tracks = self.model.visibleTracks
+                    table.reloadData()
+                    self.syncSelection()
+                }
             }
         }
 
