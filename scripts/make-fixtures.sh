@@ -31,7 +31,7 @@ gen ogg  -c:a vorbis -strict -2     # Vorbis Comments (TAG-04) — native experi
 gen opus -c:a libopus              # Vorbis Comments (TAG-04)
 gen m4a  -c:a aac                   # iTunes MP4 atoms (TAG-03)
 gen wav  -c:a pcm_s16le             # ID3 in RIFF
-gen aiff -c:a pcm_s16be             # ffmpeg writes an AIFF NAME chunk, not ID3, so TagLib sees no tags
+gen aiff -c:a pcm_s16be             # ffmpeg writes only the title, as an AIFF NAME chunk (not ID3); TagKitC reads it (#18)
 gen wv   -c:a wavpack               # APE tags (TAG-05)
 gen mp4  -c:a aac -f mp4            # iTunes MP4 atoms (TAG-03)
 gen m4b  -c:a aac -f mp4            # audiobook MP4
