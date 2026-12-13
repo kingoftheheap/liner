@@ -22,14 +22,6 @@ jobs:
       - name: Install build tools
         run: brew install xcodegen cmake ninja
 
-      # The image's default Xcode can be older than the one Liner is developed with, and an
-      # older SDK lays the toolbar out differently (TagPanelToolbarTests). Use the newest.
-      - name: Select the newest Xcode
-        run: |
-          find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V
-          newest=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -1)
-          sudo xcode-select -s "$newest"
-
       - name: Toolchain versions
         run: |
           swift --version

@@ -441,11 +441,12 @@ struct ContentView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
         }
-        // 750 for the file list, 840 for the window (below, outside the inspector): macOS 15
+        // 770 for the file list, 860 for the window (below, outside the inspector): macOS 15
         // gives the Tag Panel's toolbar section only the room beyond the file list's minimum,
         // so the closed panel's button needs that 90 pt gap (#77). With the panel open the
-        // file-list items still fit in 750 (TagPanelToolbarTests).
-        .frame(minWidth: 750, minHeight: 480)
+        // file-list items fit in 770 (TagPanelToolbarTests); a build with Xcode 26.6, which CI
+        // uses, needs 10 pt more than an Xcode 27 build, and 750 left Settings in the overflow.
+        .frame(minWidth: 770, minHeight: 480)
         // The menu bar already says Liner; without the title the buttons start next to the
         // window controls and have room for longer labels (#72).
         .toolbar(removing: .title)
@@ -515,9 +516,9 @@ struct ContentView: View {
                     tagPanelToggle
                 }
         }
-        // Every toolbar item fits at 840 with the Tag Panel closed (830 measured). Only while
+        // Every toolbar item fits at 860 with the Tag Panel closed (830 measured). Only while
         // closed: this frame would otherwise also cap the minimum with the panel open.
-        .frame(minWidth: model.showsTagPanel ? nil : 840)
+        .frame(minWidth: model.showsTagPanel ? nil : 860)
         .dropDestination(for: URL.self) { urls, _ in
             // A drop that would be ignored (no supported audio files, a prompt is up, or
             // Quit is waiting) is refused, so Finder shows it was not accepted.
