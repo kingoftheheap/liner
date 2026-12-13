@@ -38,7 +38,7 @@ M0 (scaffold), M1 (tag engine), and M2 (file list) are built and verified. `TagK
 
 ID3 on save: `tk_save` passes TagLib the ID3v2 version the file already has (TagLib's own `save()` writes 2.4), or the one chosen in Settings (`ID3SaveOptions`, #95, #103), and writes an MP3's ID3v1 tag only when the file already has one (TagLib's own `save()` adds ID3v1 to every MP3); removing ID3v1 first copies its values into ID3v2 (#99). Don't replace these calls with `FileRef::save()`.
 
-Past crash (fixed): parallel TagLib use raced on `MP4::ItemFactory`'s lazily built maps; `TagKitC` now warms them once via `std::call_once` in `tk_open` (see `warmUpTagLib`); any new `TagKitC` function that touches TagLib without going through `tk_open` must call the warm-up first.
+Past crash (fixed): parallel TagLib use raced on `MP4::ItemFactory`'s lazily built maps; `TagKitC` now warms them once via `std::call_once` in `tk_open` (see `warmUpTagLib`); any new `TagKitC` function that touches TagLib without going through `tk_open` must call the warm-up first. TagLib is pinned at 2.3.2 (Matroska/WebM need 2.2+). Matroska cover and save calls hold `matroskaMutex` (TagLib's `EBML::randomUID` uses an unlocked static generator), and `readProperties` adds a Matroska segment title as `TITLE` when the file has no TITLE tag. Every `SupportedFormats` extension needs a `sample.*` and `untagged.*` fixture (`scripts/make-fixtures.sh`; MPC needs `brew install musepack`).
 
 Implementation notes that diverge from the framework's seed files (do not reintroduce the bugs):
 - `scripts/bootstrap.sh` clones TagLib with `--recurse-submodules` (TagLib 2.x vendors `utfcpp` as a submodule; without it CMake fails).

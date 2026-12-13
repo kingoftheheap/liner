@@ -44,8 +44,33 @@ private let onePixelPNG = Data([
 ])
 
 @Test func fixturesArePresent() {
-    #expect(Fixtures.all.count >= 8, "expected one fixture per format; found \(Fixtures.all)")
-    #expect(Fixtures.untagged.count >= 8, "expected one untagged fixture per format")
+    #expect(Fixtures.all.count >= 16, "expected one fixture per format; found \(Fixtures.all)")
+    #expect(Fixtures.untagged.count >= 16, "expected one untagged fixture per format")
+}
+
+/// FMT-01: every extension the scanner lists has a tagged and an untagged fixture, so the
+/// round-trip tests cover every type Liner offers to open. `aif` is the same parser as `aiff`.
+@Test func everySupportedExtensionHasFixtures() {
+    for ext in SupportedFormats.extensions.subtracting(["aif"]).sorted() {
+        #expect(Fixtures.all.contains("sample.\(ext)"), "no sample.\(ext)")
+        #expect(Fixtures.untagged.contains("untagged.\(ext)"), "no untagged.\(ext)")
+    }
+}
+
+/// FMT-01: tags written by another tool (ffmpeg, mpcenc, make-dsf-fixture.py) read back.
+/// ffmpeg keeps a Matroska title only as the segment title, so MKA, MKV and WebM check the
+/// TITLE fallback in TagKitC. AIFF is left out: ffmpeg writes its title as an AIFF NAME
+/// chunk, which TagLib doesn't read.
+@Test(arguments: Fixtures.all.filter { $0 != "sample.aiff" })
+func readsTagsWrittenByOtherTools(fixture: String) throws {
+    let f = try #require(
+        TagFile.open(path: Fixtures.directory.appendingPathComponent(fixture).path),
+        "open failed: \(fixture)"
+    )
+    #expect(f.values(forKey: "TITLE") == ["Liner Sample"], "\(fixture): \(f.allKeys())")
+    #expect(f.values(forKey: "ARTIST") == ["Test Artist"], "\(fixture)")
+    #expect(f.values(forKey: "ALBUM") == ["Test Album"], "\(fixture)")
+    #expect((f.durationMs ?? 0) > 0, "\(fixture): no audio length")
 }
 
 /// Write text fields with the engine, then read them back across a reopen — and
@@ -146,7 +171,8 @@ func coverRoundTripAndPreserve(fixture: String) throws {
 /// A file TagLib can't open is reported as "could not be opened", not "could not be
 /// saved", and leaves no temp copy behind.
 @Test func writerReportsUnopenableFileAsOpenFailed() throws {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tw-\(UUID().uuidString)")
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("tw-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = dir.appendingPathComponent("notes.txt")
@@ -189,7 +215,7 @@ func reportsPositiveDuration(fixture: String) throws {
     let total = 200
     let lanes = 16
     try await withThrowingTaskGroup(of: Void.self) { group in
-        for lane in 0..<lanes {
+        for lane in 0 ..< lanes {
             group.addTask {
                 for i in stride(from: lane, to: total, by: lanes) {
                     let path = try Fixtures.copyToTemp("sample.m4a")

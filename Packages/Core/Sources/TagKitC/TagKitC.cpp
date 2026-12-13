@@ -15,11 +15,13 @@
 #include <taglib/aifffile.h>
 #include <taglib/asftag.h>
 #include <taglib/audioproperties.h>
+#include <taglib/dsffile.h>
 #include <taglib/fileref.h>
 #include <taglib/id3v1tag.h>
 #include <taglib/id3v2header.h>
 #include <taglib/id3v2tag.h>
 #include <taglib/infotag.h>
+#include <taglib/matroskafile.h>
 #include <taglib/mp4item.h>
 #include <taglib/mp4itemfactory.h>
 #include <taglib/mpegfile.h>
@@ -83,6 +85,9 @@ char **dupStringList(const TagLib::StringList &list, size_t *out_count) {
 //   - ASF::Tag::setProperties: function-local static reverseKeyMap
 //   - ID3v2::TextIdentificationFrame::involvedPeopleMap: function-local static
 // ID3v2::FrameFactory, Xiph and APE keep no lazily built shared maps.
+// Matroska (TagLib 2.2+) maps keys through a constexpr table, but EBML::randomUID keeps a
+// static, unlocked random generator, called when a cover is attached or a chapter without
+// an id is written. matroskaMutex below serializes those calls.
 // Caveat: the ASF warm-up below does not make ASF safe. ASF::Tag::setProperties still
 // writes its static map on every call, so ASF/WMA is not thread-safe if it is ever
 // added to SupportedFormats.
@@ -105,6 +110,27 @@ void warmUpTagLib() {
         asf.setProperties(TagLib::PropertyMap());
     }
     (void)TagLib::ID3v2::TextIdentificationFrame::involvedPeopleMap();
+}
+
+// Held around the Matroska calls that can reach EBML::randomUID (see the audit above).
+std::mutex matroskaMutex;
+
+bool isMatroska(TKFile *f) {
+    return dynamic_cast<TagLib::Matroska::File *>(f->ref.file()) != nullptr;
+}
+
+// The file's fields. ffmpeg and others store a Matroska file's title only as the segment
+// title, which TagLib's tag title() falls back to but its property map leaves out; add it as
+// TITLE so the file doesn't read as untitled. Saving a new title writes a TITLE tag, which
+// players read before the segment title. Clearing TITLE leaves the segment title, so it
+// shows again on the next read.
+TagLib::PropertyMap readProperties(TKFile *f) {
+    TagLib::PropertyMap props = f->ref.properties();
+    if (!props.contains("TITLE") && isMatroska(f)) {
+        const TagLib::String title = f->ref.tag() ? f->ref.tag()->title() : TagLib::String();
+        if (!title.isEmpty()) props.insert("TITLE", TagLib::StringList(title));
+    }
+    return props;
 }
 
 } // namespace
@@ -131,7 +157,7 @@ long long tk_duration_ms(TKFile *f) {
 char **tk_property(TKFile *f, const char *key, size_t *out_count) {
     if (out_count) *out_count = 0;
     if (!f || !key) return nullptr;
-    const TagLib::PropertyMap props = f->ref.properties();
+    const TagLib::PropertyMap props = readProperties(f);
     const TagLib::String k = upperKey(key);
     if (!props.contains(k)) return nullptr;
     return dupStringList(props[k], out_count);
@@ -158,7 +184,7 @@ char **tk_all_keys(TKFile *f, size_t *out_count) {
     if (out_count) *out_count = 0;
     if (!f) return nullptr;
     TagLib::StringList keys;
-    for (const auto &p : f->ref.properties()) keys.append(p.first);
+    for (const auto &p : readProperties(f)) keys.append(p.first);
     return dupStringList(keys, out_count);
 }
 
@@ -189,6 +215,8 @@ bool tk_set_cover(TKFile *f, const unsigned char *data, size_t len, const char *
     pic.insert("pictureType", TagLib::String("Front Cover"));
     TagLib::List<TagLib::VariantMap> pics;
     pics.append(pic);
+    std::unique_lock<std::mutex> lock(matroskaMutex, std::defer_lock);
+    if (isMatroska(f)) lock.lock();
     return f->ref.setComplexProperties("PICTURE", pics);
 }
 
@@ -234,6 +262,13 @@ bool tk_save(TKFile *f, int id3v2_version, bool remove_id3v1) {
     if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file)) {
         return aiff->save(id3v2Version(id3v2_version, aiff->hasID3v2Tag(), aiff->tag()));
     }
+    // DSF keeps its ID3v2 tag at the end of the file. tag() is the one read from disk, or a
+    // new empty v2.4 tag when there was none.
+    if (auto *dsf = dynamic_cast<TagLib::DSF::File *>(file)) {
+        return dsf->save(id3v2Version(id3v2_version, true, dsf->tag()));
+    }
+    std::unique_lock<std::mutex> lock(matroskaMutex, std::defer_lock);
+    if (isMatroska(f)) lock.lock();
     return f->ref.save();
 }
 

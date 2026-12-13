@@ -30,8 +30,9 @@ To build the `.dmg` yourself: `make bootstrap` once, then `make package` (writes
 **M0–M7 complete; M8 (polish & ship) under way, with its gate met: `make package` builds
 an installable, ad-hoc-signed `.dmg`.** What works today:
 
-- **Tags:** read and write tags and cover art across 8 formats through TagLib, keeping
-  unknown frames (FMT-03), with atomic saves.
+- **Tags:** read and write tags and cover art in all 16 FMT-01 formats (MP3, MP4, M4A,
+  M4B, M4V, MKA, MKV, FLAC, OGG, Opus, AIFF, DSF, MPC, WavPack, WAV, WebM) through TagLib
+  2.3, keeping unknown frames (FMT-03), with atomic saves.
 - **File list and Tag Panel:** an `NSTableView` file list (custom, reorderable columns;
   sorting; filter; drag-drop) and a Tag Panel that edits common and custom fields across
   a selection, with mixed values, inline editing, undo/redo and explicit Save.
