@@ -30,6 +30,8 @@ M0 (scaffold), M1 (tag engine), and M2 (file list) are built and verified. `TagK
 
 **First-launch wizard and step guide.** On first launch a sheet asks Audiobooks or Music (`TaggingMode`, stored in `UserDefaults` `onboarding.taggingMode`); it sets the starting Get Tags source when none is remembered and the Rename sheet's starting pattern. After a folder opens, `GuideBar` shows three steps (Get Tags, Save, Rename) ticked by `LibraryModel`'s apply/save/rename paths and reset on open/drop; `onboarding.showGuide` turns it off. Both are in Settings → Tagging.
 
+**One library window** by user decision (NFR-08, #14; see the note under §16 in `liner-requirements.md`): `LibraryModel`, `ToolPanelController`, `LibraryWindowMarker` and the unsaved-changes guard all assume it, and window tabbing is off (`LinerApp.swift`). Don't add paths that open a second library window or tab.
+
 **M8 tool windows:** Quick Actions, Number Tracks and Saved Edits are movable, non-modal `NSPanel`s at normal window level (the library window can be brought in front of them) owned by `ToolPanelController`; Apply/Run gating lives in `LibraryModel.toolApplyBlockReason`.
 
 **Unsaved-changes guard (#50):** Quit, closing the library window, Open Folder and drop ask Save / Don't Save / Cancel when `canSave`; the decision and continuation live in `LibraryModel` (`pendingUnsavedAction`, `request*`, `terminationDecision`, `resolveUnsavedPrompt`), the hooks and the prompt (one `NSAlert`, sheet or app-modal) in `App/UnsavedChangesGuard.swift` (app delegate + a forwarding wrapper around SwiftUI's window delegate). New paths that replace `editing` must go through it. Reload keeps its own dialog.

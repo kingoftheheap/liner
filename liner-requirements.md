@@ -202,6 +202,8 @@ The app must present a **single, unified interface** across all supported file t
 | NFR-07 | **Privacy**: network access only for explicit Tag Source lookups; no telemetry without consent. | Must |
 | NFR-08 | Standard macOS conventions: native menus, Preferences/Settings window, drag-and-drop, multi-window or tabbed support. | Should |
 
+**Scope decision (2026-12-13, #14):** Liner has one library window; multiple library windows and window tabs are not planned (no strong use case). Opening a folder replaces the list (asking first about unsaved edits), and dropping folders adds them to it, so several albums can be edited in one session: select one album's files before Get Tags or Number Tracks, which act on the selection. The rest of NFR-08 (native menus, Settings window, drag-and-drop) is met.
+
 ---
 
 ## 17. Suggested Technical Architecture (Swift-specific notes)
