@@ -1,7 +1,7 @@
 # #3 / #9 manual check: disc numbers and typed totals in Number Tracks
 
 - **Build:** branch `num-02-03-disc-total`, debug build (`make run`).
-- **Test files:** `~/LinerDiscTest/CD1` holding `01 One.mp3`, `02 Two.mp3`, `03 Three.flac`, and `~/LinerDiscTest/CD2` holding `01 Four.mp3`, `02 Five.m4a`. Copies of `Fixtures/sample.*`: no Track or Disc values yet.
+- **Test files:** `ManualTest/LinerDiscTest/CD1` (in the project folder, git-ignored) holding `01 One.mp3`, `02 Two.mp3`, `03 Three.flac`, and `ManualTest/LinerDiscTest/CD2` holding `01 Four.mp3`, `02 Five.m4a`. Copies of `Fixtures/sample.*`: no Track or Disc values yet.
 - **Time:** about 10 minutes.
 - **How to record:** tick PASS or FAIL for each check. On FAIL, write what you saw.
 - Number fields take a typed value when you press Return.
@@ -11,7 +11,7 @@
 ## A. The panel shows the new controls
 
 **Steps**
-1. Open `~/LinerDiscTest` (⌘O). Leave the list unsorted (don't click a column header).
+1. Open `ManualTest/LinerDiscTest` in the project folder (⌘O). Leave the list unsorted (don't click a column header).
 2. Select all 5 files (⌘A).
 3. Choose Tags ▸ Number Tracks… (⇧⌘N).
 
