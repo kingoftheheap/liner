@@ -1,35 +1,39 @@
 # #3 / #9 manual check: disc numbers and typed totals in Number Tracks
 
-- **Build:** branch `num-02-03-disc-total`, run with `make run`.
-- **Test files:** a folder `~/LinerDiscTest` holding two subfolders, `CD1` with 3 audio files and `CD2` with 2. Any audio files work; Liner only changes them when you Save.
+- **Build:** branch `num-02-03-disc-total`, debug build (`make run`).
+- **Test files:** `~/LinerDiscTest/CD1` holding `01 One.mp3`, `02 Two.mp3`, `03 Three.flac`, and `~/LinerDiscTest/CD2` holding `01 Four.mp3`, `02 Five.m4a`. Copies of `Fixtures/sample.*`: no Track or Disc values yet.
 - **Time:** about 10 minutes.
 - **How to record:** tick PASS or FAIL for each check. On FAIL, write what you saw.
+- Number fields take a typed value when you press Return.
 
 ---
 
 ## A. The panel shows the new controls
 
 **Steps**
-1. Open `~/LinerDiscTest` in Liner and select all 5 files.
-2. Click **Number** in the toolbar.
+1. Open `~/LinerDiscTest` (⌘O). Leave the list unsorted (don't click a column header).
+2. Select all 5 files (⌘A).
+3. Choose Tags ▸ Number Tracks… (⇧⌘N).
 
 **PASS if all are true:**
-- Below "Reorder by detected chapters" there is a **Disc** control with three choices: Don't change, Same for all, One per folder. "Don't change" is selected.
-- The preview list has no disc column.
-- The note at the bottom says "Sets the Track field."
-- No text or control is cut off at the panel's smallest size.
+- The list shows the CD1 files first, then the CD2 files.
+- Below "Reorder by detected chapters" there is a **Disc** control with Don't change, Same for all, One per folder. "Don't change" is selected.
+- Preview rows show `01` to `05`, with no disc column.
+- The note at the bottom says "Sets the Track field. Review in the list, then Save."
+- No text or control is cut off.
 
 ## B. Typed track total
 
 **Steps**
 1. Turn on **Write as n/total**.
-2. Look at the field next to it, then type `12` in it.
-3. Delete the `12`.
+2. Look at the field to its right.
+3. Click the field, type `12`, press Return.
+4. Delete the `12`, press Return.
 
 **PASS if all are true:**
-- Before typing, the field is empty and shows "Auto (5)".
-- With `12`, every preview row ends in `/12`.
-- After deleting, the rows end in `/5` again.
+- Step 2: the field is empty and shows "Auto (5)" in grey. Rows show `01/5` to `05/5`.
+- Step 3: rows show `01/12` to `05/12`.
+- Step 4: rows show `01/5` to `05/5` again.
 
 ## C. One disc per folder
 
@@ -38,29 +42,33 @@
 2. Turn on **Write disc as n/total**.
 
 **PASS if all are true:**
-- A disc column appears. The CD1 files show `1/2`, the CD2 files show `2/2`.
-- Track numbers start again at the start value on CD2.
-- With Write as n/total on and the track total empty, the track field shows "Auto (per disc)", and CD1 rows end in `/3`, CD2 rows in `/2`.
-- The disc total field shows "Auto (2)".
-- The note says "Sets the Track and Disc fields."
+- A disc column appears to the left of the track numbers.
+- Rows, top to bottom: `1/2 01/3`, `1/2 02/3`, `1/2 03/3`, `2/2 01/2`, `2/2 02/2`.
+- The track total field shows "Auto (per disc)"; the disc total field shows "Auto (2)".
+- The note says "Sets the Track and Disc fields. Review in the list, then Save."
 
 ## D. Same disc for all
 
 **Steps**
-1. Choose **Same for all**, then step **Disc** to 2.
-2. With Write disc as n/total on, leave the disc total empty, then type `3`.
+1. Choose **Same for all**.
+2. Click the **Disc** stepper's up arrow once, so it reads "Disc 2".
+3. Look at the rows, then type `3` in the disc total field and press Return.
 
 **PASS if all are true:**
-- Every row shows disc `2` while the disc total is empty (the field shows "None").
-- With `3`, every row shows `2/3`.
-- Track numbers run straight through all 5 files, not restarting at CD2.
+- Before typing: the disc total field shows "None"; rows show `2 01/5` to `2 05/5` (tracks run 01–05, not restarting at CD2).
+- After typing `3`: rows show `2/3 01/5` to `2/3 05/5`.
 
-## E. Apply and Save
+## E. Apply, undo, save
 
 **Steps**
-1. Choose **One per folder** again, click **Apply**, then Save (⌘S).
-2. Show the Disc and Track columns in the file list if they are hidden.
+1. Delete the `3` from the disc total field and press Return.
+2. Choose **One per folder**. Check the rows match check C.
+3. Click **Apply**.
+4. In the main window, choose View ▸ Columns ▸ Disc so the Disc column shows.
+5. Press ⌘Z, then ⇧⌘Z.
+6. Press ⌘S, then View ▸ Reload (⌘R).
 
 **PASS if all are true:**
-- The Disc and Track columns show the values from the preview.
-- Undo (⌘Z) before saving puts back the old Disc and Track values in one step.
+- After step 3, Disc / Track in the list: `1/2` `01/3`, `1/2` `02/3`, `1/2` `03/3`, `2/2` `01/2`, `2/2` `02/2`.
+- After ⌘Z, Disc and Track are empty again for all 5 files (one step); after ⇧⌘Z the values are back.
+- After Reload, the values from step 3 are still there.
