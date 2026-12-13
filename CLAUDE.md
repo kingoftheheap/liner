@@ -114,7 +114,7 @@ Four decisions drive most of the code:
 
 - **Package tests** (`Packages/Core/Tests`, run by `make test`): the portable `MetaCore`/`TagKit` logic — parsers, planners, transforms, editing state, tag round-trips. Fast, the default loop.
 - **App integration tests** (`AppTests/`, run by `make test-app`): drive the real `LibraryModel` end-to-end (load → act → save → assert on-disk) via `xcodebuild test`. The target is `LinerTests` in `project.yml`; tests use `@testable import Liner` (no public-API churn). To stay testable, `LibraryModel` exposes awaitable seams (`loadFiles`, `saveChanges`, `performRename`) behind the fire-and-forget UI methods, and an injectable `backupStore` so tests never touch the real Application Support. SwiftUI views/sheets themselves are still verified manually (build + launch).
-- **CI** (`.github/workflows/ci.yml`): runs `make bootstrap` + `make test` + `make test-app` on a `macos-15` runner for every push to main and every PR.
+- **CI** (`.github/workflows/ci.yml`): runs `make bootstrap` + `make test` + `make test-app` on a `macos-26` (arm64) runner for every push to main and every PR. Since Dec 2026 the `macos-15` arm64 pool often took no jobs ("not acquired by Runner"), and that image's newest Xcode is 26.6, older than local: a test that passes locally can fail there on layout (the window minimums carry 10 pt extra for it, #29).
 
 These integration tests caught a real bug: `save()` wasn't forwarding staged cover changes to `TagStore.write`, so cover edits never persisted — fixed when the suite was added.
 
