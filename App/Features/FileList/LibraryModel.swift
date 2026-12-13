@@ -1226,8 +1226,8 @@ final class LibraryModel {
         return !rest.isEmpty && rest.allSatisfy(\.isNumber)
     }
 
-    /// Writes the proposed numbers into the Track field as a single undoable action
-    /// (#14; dirty until saved).
+    /// Writes the proposed numbers into the Track field, and the Disc field when a disc mode
+    /// is on (NUM-02), as a single undoable action (#14; dirty until saved).
     func applyTrackNumbers(_ proposals: [TrackNumberProposal], options: TrackNumberOptions) {
         let changed = trackNumberChanges(proposals, options: options)
         editing.setFields(changed.changes)
@@ -1238,7 +1238,7 @@ final class LibraryModel {
         }
     }
 
-    /// How many proposals would change a file's Track value (what Apply would actually edit).
+    /// How many files Apply would change (Track or Disc).
     func trackNumberChangeCount(_ proposals: [TrackNumberProposal],
                                 options: TrackNumberOptions) -> Int
     {
@@ -1249,22 +1249,25 @@ final class LibraryModel {
         _ proposals: [TrackNumberProposal],
         options: TrackNumberOptions
     ) -> (changes: [FieldChange], urls: Set<URL>) {
-        let total = proposals.count
-        let changes = proposals.map { proposal in
-            FieldChange(
+        let changes = proposals.flatMap { proposal in
+            var fields = [FieldChange(
                 key: TagKey.track,
-                values: [TrackNumberPlanner.formatted(
-                    proposal.number,
-                    total: total,
-                    options: options
-                )],
+                values: [TrackNumberPlanner.trackText(proposal, options: options)],
                 targets: [proposal.url]
-            )
+            )]
+            if let disc = TrackNumberPlanner.discText(proposal) {
+                fields.append(FieldChange(
+                    key: TagKey.disc,
+                    values: [disc],
+                    targets: [proposal.url]
+                ))
+            }
+            return fields
         }
         let changed = Set(changes.compactMap { change -> URL? in
             guard let url = change.targets.first,
                   let track = tracks.first(where: { $0.url == url }) else { return nil }
-            return track.tags.all(TagKey.track) != change.values ? url : nil
+            return track.tags.all(change.key) != change.values ? url : nil
         })
         return (changes, changed)
     }

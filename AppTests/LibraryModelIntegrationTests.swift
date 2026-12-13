@@ -151,6 +151,41 @@ private enum Harness {
     #expect(TagStore.read(url: ch2)?.tags.first(TagKey.track) == "03")
 }
 
+/// NUM-02/NUM-03 (#3, #9): one disc per folder, track numbers restarting on each disc, and a
+/// typed track total, saved to disk.
+@MainActor
+@Test func numberingPerFolderWritesDiscsAndRestartsTracks() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let cd1 = dir.appendingPathComponent("CD1")
+    let cd2 = dir.appendingPathComponent("CD2")
+    try FileManager.default.createDirectory(at: cd1, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: cd2, withIntermediateDirectories: true)
+    let a = try Harness.copy("sample.mp3", to: cd1, named: "a.mp3")
+    let b = try Harness.copy("sample.flac", to: cd1, named: "b.flac")
+    let c = try Harness.copy("sample.m4a", to: cd2, named: "c.m4a")
+
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([a, b, c])
+    let options = TrackNumberOptions(
+        padding: 0, includeTotal: true, trackTotal: 10,
+        discMode: .perFolder, includeDiscTotal: true
+    )
+    let proposals = model.previewTrackNumbers(options)
+    #expect(model.trackNumberChangeCount(proposals, options: options) == 3)
+    model.applyTrackNumbers(proposals, options: options)
+    await model.saveChanges()
+
+    func saved(_ url: URL) -> [String?] {
+        let tags = TagStore.read(url: url)?.tags
+        return [tags?.first(TagKey.disc), tags?.first(TagKey.track)]
+    }
+    #expect(saved(a) == ["1/2", "1/10"])
+    #expect(saved(b) == ["1/2", "2/10"])
+    #expect(saved(c) == ["2/2", "1/10"])
+    #expect(model.trackNumberChangeCount(proposals, options: options) == 0)
+}
+
 @MainActor
 @Test func editingTitleSavesToDisk() async throws {
     let dir = try Harness.tempDir()
