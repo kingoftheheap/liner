@@ -34,8 +34,15 @@ import Testing
 
 @MainActor
 @Test func noShortcutIsUsedTwice() async throws {
+    // macOS adds Start Dictation… and Emoji & Symbols to the Edit menu itself, and on some
+    // versions (the macos-26 CI image) twice; they aren't Liner's shortcuts.
+    let systemActions: Set<Selector> = [
+        NSSelectorFromString("startDictation:"),
+        NSSelectorFromString("orderFrontCharacterPalette:"),
+    ]
     let shortcuts = try await allItems(mainMenu())
         .filter { !$0.keyEquivalent.isEmpty }
+        .filter { $0.action.map { !systemActions.contains($0) } ?? true }
         .map { "\($0.keyEquivalentModifierMask.rawValue)-\($0.keyEquivalent) \($0.title)" }
     var seen: [String: String] = [:]
     for entry in shortcuts {
