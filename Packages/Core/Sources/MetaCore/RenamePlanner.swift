@@ -143,6 +143,30 @@ public enum RenamePlanner {
         pattern: RenamePattern,
         shortenLongNames: Bool = false
     ) -> [RenameProposal] {
+        plan(tracks, shortenLongNames: shortenLongNames) { track, width in
+            pattern.render(tags: track.tags, trackWidth: width)
+        }
+    }
+
+    /// Plans renames to new names that keep each file's extension and folder (QA-01): the
+    /// name without extension goes through `transform`. Characters macOS can't have in a
+    /// name, including `/`, become `_`, so no folders are created.
+    public static func plan(
+        _ tracks: [LoadedTrack],
+        renamingStems transform: (String) -> String
+    ) -> [RenameProposal] {
+        plan(tracks) { track, _ in
+            sanitizeFilename(transform(track.url.deletingPathExtension().lastPathComponent))
+        }
+    }
+
+    /// Plans renames where `name` gives each file's new relative path without extension
+    /// (given the folder's track-number width); `/` in it makes subfolders.
+    public static func plan(
+        _ tracks: [LoadedTrack],
+        shortenLongNames: Bool = false,
+        name: (LoadedTrack, Int) -> String
+    ) -> [RenameProposal] {
         let fm = FileManager.default
         var widths: [String: Int] = [:]
         for (folder, group) in Dictionary(
@@ -157,7 +181,7 @@ public enum RenamePlanner {
             let directory = track.url.deletingLastPathComponent()
             let ext = track.url.pathExtension
             let width = widths[directory.standardizedFileURL.path] ?? 2
-            let rendered = pattern.render(tags: track.tags, trackWidth: width)
+            let rendered = name(track, width)
             let cleaned = cleanComponents(rendered)
             let (relative, tooLong) = fitted(
                 cleaned.isEmpty ? track.url.deletingPathExtension().lastPathComponent : cleaned,

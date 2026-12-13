@@ -1298,6 +1298,23 @@ final class LibraryModel {
     /// Awaitable rename: backs up and renames the target files off the main thread,
     /// then reloads from the new locations.
     func performRename(pattern: String, shortenLongNames: Bool = false) async {
+        await performRenames { previewRename(pattern: pattern, shortenLongNames: shortenLongNames) }
+    }
+
+    /// Preview of a Quick Action on filenames (QA-01): each target's name without extension
+    /// goes through `transform`; extension and folder stay.
+    func previewFilenameEdit(_ transform: (String) -> String) -> [RenameProposal] {
+        RenamePlanner.plan(actionTargets, renamingStems: transform)
+    }
+
+    /// Renames the target files by `transform` (QA-01), with backups, like Rename.
+    func performFilenameEdit(_ transform: (String) -> String) async {
+        await performRenames { previewFilenameEdit(transform) }
+    }
+
+    /// Backs up and carries out the planned renames off the main thread, then reloads from
+    /// the new locations. Refused while there are unsaved edits.
+    private func performRenames(_ plan: () -> [RenameProposal]) async {
         // Renaming reloads from disk, which would discard unsaved edits.
         guard !canSave else {
             alert = AppAlert(
@@ -1306,7 +1323,7 @@ final class LibraryModel {
             )
             return
         }
-        let planned = previewRename(pattern: pattern, shortenLongNames: shortenLongNames)
+        let planned = plan()
         // Files the planner refused (e.g. a folder name taken by a file) are reported too.
         let blocked = planned.filter { $0.problem != nil }
         let proposals = planned.filter(\.changes)

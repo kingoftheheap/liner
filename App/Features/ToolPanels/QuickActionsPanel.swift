@@ -3,7 +3,9 @@ import SwiftUI
 
 /// One-off transforms over the selection with a live before→after preview, applied
 /// into the editing model (dirty → Save). Covers import-from-filename (IMP),
-/// copy/move field→field (CPY), case conversion and find & replace (QA).
+/// copy/move field→field and patterns (CPY), case conversion and find & replace (QA).
+/// Case and find & replace work on several fields at once, or on filenames (QA-01/04),
+/// which are renamed on Apply with backups, as in Rename.
 struct QuickActionsPanel: View {
     @Bindable var model: LibraryModel
     let close: () -> Void
@@ -36,7 +38,10 @@ struct QuickActionsPanel: View {
     @State private var copyPattern = "%artist% - %album%"
     @State private var destKey = TagKey.albumArtist
     @State private var moveField = false
-    @State private var targetKey = TagKey.title
+    /// Fields that Change Case and Find & Replace edit, in field-list order.
+    @State private var targetKeys: [String] = [TagKey.title]
+    /// Change Case and Find & Replace act on filenames instead of fields.
+    @State private var onFilenames = false
     @State private var letterCase: LetterCase = .title
     @State private var findText = ""
     @State private var replaceText = ""
@@ -50,6 +55,8 @@ struct QuickActionsPanel: View {
         let id: String // unique per (file, shown field) — a file can yield two rows (#21)
         let url: URL
         let fileName: String
+        /// The field this row shows, when the preview shows more than one field.
+        var field: String?
         let before: String
         let after: String
         let edits: [QuickActionPlanner.FieldEdit]
@@ -57,8 +64,12 @@ struct QuickActionsPanel: View {
 
     var body: some View {
         let rows = plan()
+        let showsField = Set(rows.compactMap(\.field)).count > 1
         let hasChange = rows.contains { $0.before != $0.after }
-        let blockReason = model.toolApplyBlockReason()
+        let renames = renamesFiles
+        let blockReason = model.toolApplyBlockReason() ?? (renames && model.canSave
+            ? String(localized: "Save your changes (⌘S) first: renaming reloads the files.")
+            : nil)
 
         return VStack(alignment: .leading, spacing: 12) {
             Text("Applies to \(model.targetScopeLabel(model.actionTargets.count))")
@@ -83,6 +94,11 @@ struct QuickActionsPanel: View {
                                 .lineLimit(1).truncationMode(.middle)
                                 .foregroundStyle(.secondary)
                                 .help(row.fileName)
+                            if showsField {
+                                Text(row.field ?? "")
+                                    .frame(width: 90, alignment: .leading).lineLimit(1)
+                                    .foregroundStyle(.secondary)
+                            }
                             Text(row.before.isEmpty ? "—" : row.before)
                                 .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
                                 .help(row.before)
@@ -107,7 +123,9 @@ struct QuickActionsPanel: View {
 
             HStack {
                 Label(
-                    "Edits the field(s) shown. Review in the list, then Save.",
+                    renames
+                        ? "Renames the files on Apply. Each original is backed up first."
+                        : "Edits the field(s) shown. Review in the list, then Save.",
                     systemImage: "info.circle"
                 )
                 .font(.caption).foregroundStyle(.secondary)
@@ -120,9 +138,14 @@ struct QuickActionsPanel: View {
                 Button("Close", role: .cancel) { close() }
                     .keyboardShortcut(.cancelAction)
                 Button("Apply") {
-                    model.applyFieldEdits(rows.flatMap { row in
-                        row.edits.map { (url: row.url, key: $0.key, values: $0.values) }
-                    })
+                    if renames {
+                        let transform = stemTransform
+                        Task { await model.performFilenameEdit(transform) }
+                    } else {
+                        model.applyFieldEdits(rows.flatMap { row in
+                            row.edits.map { (url: row.url, key: $0.key, values: $0.values) }
+                        })
+                    }
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(blockReason != nil || !hasChange)
@@ -172,7 +195,7 @@ struct QuickActionsPanel: View {
             }
         case .changeCase:
             HStack {
-                fieldPicker("Field", $targetKey)
+                targetChooser
                 Picker("Case", selection: $letterCase) {
                     ForEach(LetterCase.allCases) { Text($0.label).tag($0) }
                 }
@@ -182,7 +205,7 @@ struct QuickActionsPanel: View {
         case .findReplace:
             VStack(spacing: 8) {
                 HStack {
-                    fieldPicker("Field", $targetKey)
+                    targetChooser
                     Spacer()
                     Toggle("Regex", isOn: $useRegex)
                     Toggle("Ignore case", isOn: $caseInsensitive)
@@ -200,6 +223,65 @@ struct QuickActionsPanel: View {
                 }
             }
         }
+    }
+
+    /// Fields or filenames, and which fields (QA-04).
+    private var targetChooser: some View {
+        HStack {
+            Picker("Apply to", selection: $onFilenames) {
+                Text("Fields").tag(false)
+                Text("Filename").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            if !onFilenames {
+                Menu {
+                    ForEach(ColumnSpec.candidates, id: \.key) { field in
+                        Toggle(field.label, isOn: Binding(
+                            get: { targetKeys.contains(field.key) },
+                            set: { on in
+                                var chosen = Set(targetKeys)
+                                if on { chosen.insert(field.key) } else { chosen.remove(field.key) }
+                                targetKeys = ColumnSpec.candidates.map(\.key)
+                                    .filter(chosen.contains)
+                            }
+                        ))
+                    }
+                } label: {
+                    Text(targetKeys.isEmpty
+                        ? String(localized: "Choose Fields")
+                        : targetKeys.map { ColumnSpec.label(forKey: $0) ?? $0 }
+                        .joined(separator: ", "))
+                }
+                .fixedSize()
+                .help("The fields to change. Choose several to change them all at once.")
+            }
+        }
+    }
+
+    /// True when Apply renames files rather than editing fields.
+    private var renamesFiles: Bool {
+        onFilenames && (action == .changeCase || action == .findReplace)
+    }
+
+    /// The change made to each filename (without extension) in filename mode.
+    private var stemTransform: (String) -> String {
+        switch action {
+        case .findReplace:
+            let replacer = currentReplacer
+            return { replacer.apply($0) }
+        default:
+            let letterCase = letterCase
+            return { TextTransform.changeCase($0, to: letterCase) }
+        }
+    }
+
+    private var currentReplacer: TextTransform.Replacer {
+        TextTransform.Replacer(
+            find: findText, replace: replaceText, regex: useRegex,
+            caseInsensitive: caseInsensitive, groupReferences: useRegex && groupReferences,
+            wholeField: wholeField
+        )
     }
 
     private func fieldPicker(_ label: LocalizedStringKey, _ binding: Binding<String>) -> some View {
@@ -255,34 +337,32 @@ struct QuickActionsPanel: View {
                 return rows
             }
 
-        case .changeCase:
-            return targets.map { track in
-                previewRow(
-                    track, key: targetKey,
-                    edits: QuickActionPlanner.changeCase(
-                        targetKey,
-                        to: letterCase,
-                        tags: track.tags
+        case .changeCase, .findReplace:
+            if onFilenames {
+                return model.previewFilenameEdit(stemTransform).map { proposal in
+                    Row(
+                        id: "\(proposal.source.path)#filename", url: proposal.source,
+                        fileName: proposal.sourceName, before: proposal.sourceName,
+                        after: proposal.problem.map {
+                            String(localized: "Can't rename: \($0)")
+                        } ?? proposal.destinationName,
+                        edits: []
                     )
-                )
+                }
             }
-
-        case .findReplace:
             // Compile the regex once, reused across the whole selection (#18).
-            let replacer = TextTransform.Replacer(
-                find: findText, replace: replaceText, regex: useRegex,
-                caseInsensitive: caseInsensitive, groupReferences: useRegex && groupReferences,
-                wholeField: wholeField
-            )
-            return targets.map { track in
-                previewRow(
-                    track, key: targetKey,
-                    edits: QuickActionPlanner.findReplace(
-                        key: targetKey,
-                        replacer: replacer,
-                        tags: track.tags
+            let replacer = currentReplacer
+            return targets.flatMap { track in
+                targetKeys.map { key in
+                    previewRow(
+                        track, key: key,
+                        edits: action == .changeCase
+                            ? QuickActionPlanner.changeCase(key, to: letterCase, tags: track.tags)
+                            : QuickActionPlanner.findReplace(
+                                key: key, replacer: replacer, tags: track.tags
+                            )
                     )
-                )
+                }
             }
         }
     }
@@ -296,6 +376,7 @@ struct QuickActionsPanel: View {
         let after = edits.first { $0.key == key }?.values ?? current
         return Row(
             id: "\(track.url.path)#\(key)", url: track.url, fileName: track.fileName,
+            field: ColumnSpec.label(forKey: key) ?? key,
             before: display(current), after: display(after), edits: edits
         )
     }
