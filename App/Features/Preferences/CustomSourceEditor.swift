@@ -376,8 +376,8 @@ private struct FilterRows: View {
                     )
                     .frame(width: 160)
                     Picker("Operator", selection: $filters[index].op) {
-                        Text("=").tag(FilterOperator.equals)
-                        Text("≠").tag(FilterOperator.notEquals)
+                        Text(verbatim: "=").tag(FilterOperator.equals)
+                        Text(verbatim: "≠").tag(FilterOperator.notEquals)
                     }
                     .labelsHidden()
                     .fixedSize()
@@ -779,8 +779,10 @@ private struct AuthSection: View {
                     Text("Header").tag(AuthSpec.Placement.header)
                     Text("Query").tag(AuthSpec.Placement.query)
                 }
-                TextField("Name (header or query key)", text: spec.name).textFieldStyle(.roundedBorder)
-                TextField("Format, e.g. \"Bearer {secret}\"", text: spec.format).textFieldStyle(.roundedBorder)
+                TextField("Name (header or query key)", text: spec.name)
+                    .textFieldStyle(.roundedBorder)
+                TextField("Format, e.g. \"Bearer {secret}\"", text: spec.format)
+                    .textFieldStyle(.roundedBorder)
                 ForEach(formatErrors.indices, id: \.self) { errorText(formatErrors[$0]) }
                 Toggle("Required to run", isOn: spec.required)
 

@@ -218,8 +218,8 @@ func presentOpenFolder(_ model: LibraryModel) {
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
     panel.allowsMultipleSelection = false
-    panel.prompt = "Open"
-    panel.message = "Choose a folder of audio files"
+    panel.prompt = String(localized: "Open")
+    panel.message = String(localized: "Choose a folder of audio files")
     // LIB-01 (#6): the folder alone, or with its subfolders. Remembered, and also in
     // Settings, because drops follow the same choice.
     let subfolders = NSButton(

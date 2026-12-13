@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -12,6 +14,8 @@ concurrency:
 jobs:
   test:
     runs-on: macos-15
+    permissions:
+      contents: write # only the release step on a version tag writes
     steps:
       - uses: actions/checkout@v4
 
@@ -31,3 +35,29 @@ jobs:
 
       - name: App integration tests (xcodebuild)
         run: make test-app
+
+      # NFR-09 (#15): after the tests pass on main, a version tag or a manual run, build
+      # the ad-hoc-signed .dmg and keep it as a run artifact. Pull requests skip this.
+      - name: Package (.dmg)
+        if: github.event_name != 'pull_request'
+        run: make package
+
+      - name: Upload .dmg
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Liner-${{ github.ref_name }}-${{ github.sha }}
+          path: dist/Liner.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+      # A version tag (v1.0 …) also attaches the .dmg to that tag's GitHub release,
+      # creating the release as a draft if there is none yet.
+      - name: Attach .dmg to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --title "Liner $GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" dist/Liner.dmg --clobber

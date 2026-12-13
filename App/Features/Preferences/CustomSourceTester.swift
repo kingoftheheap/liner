@@ -238,7 +238,11 @@ enum CustomSourceTestRunner {
 
         let applied: (url: URL, header: (name: String, value: String)?)
         do {
-            applied = try CustomTagSource.applyAuth(definition.auth, to: baseURL, secret: { secret })
+            applied = try CustomTagSource.applyAuth(
+                definition.auth,
+                to: baseURL,
+                secret: { secret }
+            )
         } catch SourceError.http(401) {
             return .failure(.secretRequired)
         } catch {
@@ -413,7 +417,7 @@ struct CustomSourceTesterPanel: View {
                         .font(.system(.caption2, design: .monospaced))
                         .textSelection(.enabled)
                     ForEach(Array(result.headersDisplay.enumerated()), id: \.offset) { _, header in
-                        Text("\(header.name): \(header.value)")
+                        Text(verbatim: "\(header.name): \(header.value)")
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
@@ -472,7 +476,7 @@ struct CustomSourceTesterPanel: View {
                 .foregroundStyle(trace.rawValue.color)
                 .padding(.leading, 90)
             ForEach(Array(trace.steps.enumerated()), id: \.offset) { _, step in
-                Text("→ \(step.label): \(step.value.display)")
+                Text(verbatim: "→ \(step.label): \(step.value.display)")
                     .font(.caption2)
                     .foregroundStyle(step.value.color)
                     .padding(.leading, 98)
