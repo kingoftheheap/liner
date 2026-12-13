@@ -31,6 +31,9 @@ struct QuickActionsPanel: View {
     @State private var action: Action = .importFilename
     @State private var pattern = "%track% - %title%"
     @State private var sourceKey = TagKey.artist
+    /// Copy Field's From is a pattern (CPY-02) when `sourceKey` is this value.
+    private static let patternSource = "\u{0}pattern"
+    @State private var copyPattern = "%artist% - %album%"
     @State private var destKey = TagKey.albumArtist
     @State private var moveField = false
     @State private var targetKey = TagKey.title
@@ -145,12 +148,27 @@ struct QuickActionsPanel: View {
             .font(.caption).foregroundStyle(.secondary)
         case .copyField:
             HStack {
-                fieldPicker("From", $sourceKey)
+                Picker("From", selection: $sourceKey) {
+                    ForEach(ColumnSpec.candidates, id: \.key) { Text($0.label).tag($0.key) }
+                    Divider()
+                    Text("Pattern…").tag(Self.patternSource)
+                }
+                .fixedSize()
                 Image(systemName: "arrow.right").foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
                 fieldPicker("To", $destKey)
                 Spacer()
                 Toggle("Move (clear source)", isOn: $moveField)
+                    .disabled(sourceKey == Self.patternSource)
+            }
+            if sourceKey == Self.patternSource {
+                TextField("Pattern, e.g. %artist% - %album%", text: $copyPattern)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($firstFieldFocused)
+                Text(
+                    "%field% inserts that field's value: %artist% %album% %albumartist% %track% %year% %genre% %narrator% … Files where every %field% is empty are skipped."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
         case .changeCase:
             HStack {
@@ -207,6 +225,16 @@ struct QuickActionsPanel: View {
                 return Row(
                     id: "\(track.url.path)#import", url: track.url, fileName: track.fileName,
                     before: "", after: summary, edits: edits
+                )
+            }
+
+        case .copyField where sourceKey == Self.patternSource:
+            return targets.map { track in
+                previewRow(
+                    track, key: destKey,
+                    edits: QuickActionPlanner.formatField(
+                        pattern: copyPattern, into: destKey, tags: track.tags
+                    )
                 )
             }
 

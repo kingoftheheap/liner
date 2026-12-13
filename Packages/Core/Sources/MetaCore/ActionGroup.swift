@@ -5,7 +5,8 @@ import Foundation
 /// behavior stays consistent with the Quick Actions sheet. `Codable` so groups persist
 /// as JSON (AG-04) and can be shared (AG-05). Keys are uppercase property keys.
 public enum Action: Codable, Sendable, Equatable {
-    /// Set `key` to a literal value (empty clears the field). Covers format/replace value.
+    /// Set `key` to a value (empty clears the field). `%token%`s in the value are filled
+    /// from the file's fields (`%artist% - %album%`), which covers "format value".
     case setValue(key: String, value: String)
     /// Change the case of every value of `key`.
     case changeCase(key: String, letterCase: LetterCase)

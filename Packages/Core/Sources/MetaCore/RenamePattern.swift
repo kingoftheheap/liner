@@ -68,6 +68,38 @@ public struct RenamePattern: Sendable, Equatable {
         return output
     }
 
+    /// The pattern as a tag value (CPY-02, AG-02): each `%token%` becomes the field's first
+    /// value, with no filename cleanup. A token outside the rename map names any field by
+    /// its key (`%narrator%` reads NARRATOR). Nil when the pattern has tokens and every
+    /// one of them is empty, so a file with none of the source fields keeps its value
+    /// instead of getting only the literal text (#11). A pattern with no tokens is returned
+    /// as is.
+    public func renderValue(tags: TrackTags) -> String? {
+        var output = ""
+        var anyToken = false
+        var anyValue = false
+        var index = pattern.startIndex
+        while index < pattern.endIndex {
+            if let close = tokenClose(at: index) {
+                let token = pattern[pattern.index(after: index) ..< close].lowercased()
+                var value = Self.value(
+                    for: token, tags: tags, keyMap: Self.defaultKeyMap, trackWidth: 0
+                )
+                if value.isEmpty, Self.defaultKeyMap[token] == nil, token != "chaptertitle" {
+                    value = tags.first(token.uppercased()) ?? ""
+                }
+                anyToken = true
+                anyValue = anyValue || !value.isEmpty
+                output += value
+                index = pattern.index(after: close)
+            } else {
+                output.append(pattern[index])
+                index = pattern.index(after: index)
+            }
+        }
+        return anyToken && !anyValue ? nil : output
+    }
+
     /// If a token `%name%` (name of ASCII letters or `_`) starts at `index`, the index of
     /// its closing `%`. Any other `%` is literal text, so `"50% off %title%"` keeps its `%`.
     private func tokenClose(at index: String.Index) -> String.Index? {

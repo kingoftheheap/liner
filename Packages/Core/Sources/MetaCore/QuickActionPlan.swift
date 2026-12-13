@@ -25,6 +25,16 @@ public enum QuickActionPlanner {
         return edits
     }
 
+    /// Set `dest` from a `%token%` pattern built from the file's other fields (CPY-02),
+    /// e.g. `%artist% - %album%`. No edit when every token in the pattern is empty (#11).
+    public static func formatField(
+        pattern: String, into dest: String, tags: TrackTags
+    ) -> [FieldEdit] {
+        guard let value = RenamePattern(pattern).renderValue(tags: tags), !value.isEmpty
+        else { return [] }
+        return [(key: dest, values: [value])]
+    }
+
     /// Apply case conversion to every value of `key`. No edit when the field is absent.
     public static func changeCase(
         _ key: String, to letterCase: LetterCase, tags: TrackTags

@@ -73,7 +73,16 @@ public enum ActionGroupRunner {
     private static func apply(_ action: Action, to tags: inout TrackTags, url _: URL) {
         switch action {
         case let .setValue(key, value):
-            tags.setValues(value.isEmpty ? [] : [value], forKey: key)
+            // A value with %tokens% is a pattern over the file's fields (AG-02); one where
+            // every token is empty leaves the field alone (#11).
+            if RenamePattern(value).hasToken {
+                applyEdits(
+                    QuickActionPlanner.formatField(pattern: value, into: key, tags: tags),
+                    to: &tags
+                )
+            } else {
+                tags.setValues(value.isEmpty ? [] : [value], forKey: key)
+            }
 
         // Delegate to the shared QuickActionPlanner so a group action behaves identically
         // to the equivalent Quick Action — one source of truth for CPY/QA (incl. the #11
