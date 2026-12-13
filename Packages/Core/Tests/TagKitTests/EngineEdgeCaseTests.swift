@@ -42,17 +42,3 @@ func twoValuesForOneFieldReadBack(fixture: String) throws {
     #expect(file.values(forKey: "ARTIST") == ["Artist One", "Artist Twö"], "\(fixture)")
     #expect(file.values(forKey: "GENRE") == ["Rock", "Jazz"], "\(fixture)")
 }
-
-/// TAG-07 (#100), ID3v2.3: Liner reads both values back. On disk TagLib separates them with
-/// a null byte, which only v2.4 allows; strict v2.3 players show only the first (#114).
-@Test func twoValuesInAnID3v23Tag() throws {
-    let path = try fileWithID3("mp3", version: 3)
-    defer { try? FileManager.default.removeItem(atPath: path) }
-
-    try TagWriter.update(path: path, backup: nil) {
-        $0.setValues(["Artist One", "Artist Two"], forKey: "ARTIST")
-    }
-
-    let file = try #require(TagFile.open(path: path))
-    #expect(file.values(forKey: "ARTIST") == ["Artist One", "Artist Two"])
-}

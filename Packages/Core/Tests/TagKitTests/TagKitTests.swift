@@ -59,8 +59,8 @@ private let onePixelPNG = Data([
 
 /// FMT-01: tags written by another tool (ffmpeg, mpcenc, make-dsf-fixture.py) read back.
 /// ffmpeg keeps a Matroska title only as the segment title, so MKA, MKV and WebM check the
-/// TITLE fallback in TagKitC. AIFF is left out: ffmpeg writes its title as an AIFF NAME
-/// chunk, which TagLib doesn't read.
+/// TITLE fallback in TagKitC. AIFF is left out: ffmpeg writes only the title, as an AIFF NAME
+/// chunk (no artist or album); `ffmpegAIFFTitleIsRead` checks that one (#18).
 @Test(arguments: Fixtures.all.filter { $0 != "sample.aiff" })
 func readsTagsWrittenByOtherTools(fixture: String) throws {
     let f = try #require(

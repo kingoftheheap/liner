@@ -38,10 +38,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <set>
 #include <string>
 
 struct TKFile {
     TagLib::FileRef ref;
+    /// Keys set or cleared through tk_set_property since the file was opened. An AIFF text
+    /// chunk never fills one of these back in (#18), so clearing a field sticks.
+    std::set<std::string> touched;
     explicit TKFile(const TagLib::FileRef &r) : ref(r) {}
 };
 
@@ -124,12 +128,96 @@ bool isMatroska(TKFile *f) {
 // TITLE so the file doesn't read as untitled. Saving a new title writes a TITLE tag, which
 // players read before the segment title. Clearing TITLE leaves the segment title, so it
 // shows again on the next read.
+// AIFF's own text chunks (#18). ffmpeg and some other tools write a title, author, comment
+// and copyright as NAME/AUTH/ANNO/"(c) " chunks instead of an ID3 chunk, and TagLib reads
+// only ID3 in AIFF. RIFF::File keeps its chunk list protected; this class only names those
+// members so they can be called on a file TagLib opened, and is never constructed.
+struct AIFFChunks : TagLib::RIFF::AIFF::File {
+    struct Mapping {
+        const char *chunk;
+        const char *key;
+    };
+    static constexpr Mapping mappings[] = {
+        {"NAME", "TITLE"}, {"AUTH", "ARTIST"}, {"ANNO", "COMMENT"}, {"(c) ", "COPYRIGHT"}};
+
+    // True for well-formed UTF-8 (checked here, because TagLib logs an error to the console
+    // for every invalid byte sequence it is asked to decode).
+    static bool isUTF8(const TagLib::ByteVector &data) {
+        const auto *p = reinterpret_cast<const unsigned char *>(data.data());
+        const size_t n = data.size();
+        for (size_t i = 0; i < n;) {
+            const unsigned char c = p[i];
+            size_t extra = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xE ? 2
+                         : (c >> 3) == 0x1E ? 3 : 4;
+            if (extra == 4 || (extra == 1 && c < 0xC2) || (extra > 0 && i + extra >= n))
+                return false;
+            for (size_t k = 1; k <= extra; k++) {
+                if ((p[i + k] & 0xC0) != 0x80) return false;
+            }
+            i += extra + 1;
+        }
+        return true;
+    }
+
+    // Chunk text: UTF-8 when it is valid UTF-8, else Latin-1 (the format says ASCII);
+    // trailing NULs and spaces dropped.
+    static TagLib::String text(const TagLib::ByteVector &data) {
+        int end = static_cast<int>(data.size());
+        while (end > 0 && (data[end - 1] == '\0' || data[end - 1] == ' ')) end--;
+        const TagLib::ByteVector trimmed = data.mid(0, static_cast<unsigned int>(end));
+        const TagLib::String::Type type = isUTF8(trimmed) ? TagLib::String::UTF8
+                                                          : TagLib::String::Latin1;
+        return TagLib::String(trimmed, type).stripWhiteSpace();
+    }
+
+    // The fields the text chunks hold, in chunk order (several ANNO chunks give several
+    // comments). Empty for a file that isn't AIFF.
+    static TagLib::PropertyMap read(TagLib::File *file) {
+        TagLib::PropertyMap found;
+        auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file);
+        if (!aiff) return found;
+        auto count = &AIFFChunks::chunkCount;
+        auto name = &AIFFChunks::chunkName;
+        auto data = &AIFFChunks::chunkData;
+        for (unsigned int i = 0; i < (aiff->*count)(); i++) {
+            const TagLib::ByteVector id = (aiff->*name)(i);
+            for (const auto &m : mappings) {
+                if (id != TagLib::ByteVector(m.chunk, 4)) continue;
+                const TagLib::String value = text((aiff->*data)(i));
+                if (value.isEmpty()) continue;
+                TagLib::StringList list = found[m.key];
+                list.append(value);
+                found.replace(m.key, list);
+            }
+        }
+        return found;
+    }
+
+    // Removes every text chunk. TagLib writes the change to the file at once.
+    static void remove(TagLib::RIFF::AIFF::File *aiff) {
+        void (TagLib::RIFF::File::*removeNamed)(const TagLib::ByteVector &) =
+            &AIFFChunks::removeChunk;
+        for (const auto &m : mappings) (aiff->*removeNamed)(TagLib::ByteVector(m.chunk, 4));
+    }
+};
+
+// Adds the AIFF text-chunk fields that `props` lacks and that weren't set or cleared since
+// the file was opened: the tag's own values win over the chunks.
+void addAIFFChunkFields(TKFile *f, TagLib::PropertyMap &props) {
+    for (const auto &field : AIFFChunks::read(f->ref.file())) {
+        if (props.contains(field.first)) continue;
+        if (f->touched.count(field.first.to8Bit(true))) continue;
+        props.insert(field.first, field.second);
+    }
+}
+
 TagLib::PropertyMap readProperties(TKFile *f) {
     TagLib::PropertyMap props = f->ref.properties();
     if (!props.contains("TITLE") && isMatroska(f)) {
         const TagLib::String title = f->ref.tag() ? f->ref.tag()->title() : TagLib::String();
         if (!title.isEmpty()) props.insert("TITLE", TagLib::StringList(title));
     }
+    addAIFFChunkFields(f, props);
     return props;
 }
 
@@ -166,6 +254,7 @@ char **tk_property(TKFile *f, const char *key, size_t *out_count) {
 bool tk_set_property(TKFile *f, const char *key, const char *const *values, size_t count) {
     if (!f || !key) return false;
     const TagLib::String k = upperKey(key);
+    f->touched.insert(k.to8Bit(true));
     TagLib::PropertyMap props = f->ref.properties();
     if (count == 0 || values == nullptr) {
         props.erase(k);
@@ -237,6 +326,37 @@ TagLib::ID3v2::Version id3v2Version(int chosen, bool onDisk, TagLib::ID3v2::Tag 
     return TagLib::ID3v2::v4;
 }
 
+// ID3v2.3 has no list of values in one frame: a reader stops at the first null, so a
+// second artist written null-separated is hidden from strict v2.3 players (#16). For a v2.3
+// save, join every text frame's values with "/", the v2.3 convention. Reading never splits
+// on "/" (it would break "AC/DC"), so the joined text reads back as one value. Involved-
+// people frames (TIPL/TMCL/IPLS) hold role/name pairs and are left to TagLib.
+void joinValuesForV23(TagLib::ID3v2::Tag *tag) {
+    if (!tag) return;
+    for (TagLib::ID3v2::Frame *frame : tag->frameList()) {
+        const TagLib::ByteVector id = frame->frameID();
+        if (id == "TIPL" || id == "TMCL" || id == "IPLS") continue;
+        if (auto *user = dynamic_cast<TagLib::ID3v2::UserTextIdentificationFrame *>(frame)) {
+            // TXXX: the first field is the description, the rest are values.
+            TagLib::StringList values = user->fieldList();
+            if (values.size() <= 2) continue;
+            values.erase(values.begin());
+            user->setText(TagLib::StringList(values.toString("/")));
+        } else if (auto *text = dynamic_cast<TagLib::ID3v2::TextIdentificationFrame *>(frame)) {
+            const TagLib::StringList values = text->fieldList();
+            if (values.size() <= 1) continue;
+            text->setText(TagLib::StringList(values.toString("/")));
+        }
+    }
+}
+
+// The version to save, after joining values when it is v2.3.
+TagLib::ID3v2::Version prepareID3v2(int chosen, bool onDisk, TagLib::ID3v2::Tag *tag) {
+    const TagLib::ID3v2::Version version = id3v2Version(chosen, onDisk, tag);
+    if (version == TagLib::ID3v2::v3) joinValuesForV23(tag);
+    return version;
+}
+
 } // namespace
 
 bool tk_save(TKFile *f, int id3v2_version, bool remove_id3v1) {
@@ -253,19 +373,27 @@ bool tk_save(TKFile *f, int id3v2_version, bool remove_id3v1) {
             tags &= ~TagLib::MPEG::File::ID3v1;
         }
         return mp3->save(tags, TagLib::File::StripOthers,
-                         id3v2Version(id3v2_version, mp3->hasID3v2Tag(), mp3->ID3v2Tag()));
+                         prepareID3v2(id3v2_version, mp3->hasID3v2Tag(), mp3->ID3v2Tag()));
     }
     if (auto *wav = dynamic_cast<TagLib::RIFF::WAV::File *>(file)) {
         return wav->save(TagLib::RIFF::WAV::File::AllTags, TagLib::File::StripOthers,
-                         id3v2Version(id3v2_version, wav->hasID3v2Tag(), wav->ID3v2Tag()));
+                         prepareID3v2(id3v2_version, wav->hasID3v2Tag(), wav->ID3v2Tag()));
     }
     if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file)) {
-        return aiff->save(id3v2Version(id3v2_version, aiff->hasID3v2Tag(), aiff->tag()));
+        // AIFF text chunks (#18): their values move into the ID3 tag (unless the tag has the
+        // field, or it was set or cleared in this session), then the chunks go, so the file
+        // keeps one copy. Same as ID3v1 above.
+        TagLib::PropertyMap props = aiff->properties();
+        const unsigned int before = props.size();
+        addAIFFChunkFields(f, props);
+        if (props.size() != before) aiff->setProperties(props);
+        AIFFChunks::remove(aiff);
+        return aiff->save(prepareID3v2(id3v2_version, aiff->hasID3v2Tag(), aiff->tag()));
     }
     // DSF keeps its ID3v2 tag at the end of the file. tag() is the one read from disk, or a
     // new empty v2.4 tag when there was none.
     if (auto *dsf = dynamic_cast<TagLib::DSF::File *>(file)) {
-        return dsf->save(id3v2Version(id3v2_version, true, dsf->tag()));
+        return dsf->save(prepareID3v2(id3v2_version, true, dsf->tag()));
     }
     std::unique_lock<std::mutex> lock(matroskaMutex, std::defer_lock);
     if (isMatroska(f)) lock.lock();
