@@ -107,8 +107,10 @@ Quit Liner with **Liner ▸ Quit Liner**. If it asks about unsaved changes, clic
 
 | Step | Result (PASS / FAIL / BLOCKED (input)) | What was seen |
 |---|---|---|
-| S1–S3 setup | | |
-| A3 Tag Panel Comment whole | | |
+| S1–S3 setup | PASS | No "What do you tag?" sheet appeared. Opened the folder via File ▸ Open Folder… and ⇧⌘G, then selected `control-chars.flac`. The Tag Panel was shown. Before the run I confirmed the regenerated file holds a real `COMMENT=First line\nSecond line\nThird line` Vorbis field. |
+| A3 Tag Panel Comment whole | PASS | The Comment box showed `First line⏎Second…` on one line. The box is narrower than the text, so I clicked in and moved the cursor without typing. Start (⌘←): `First line⏎Second l`. End (⌘→): `ond line⏎Third line`. Together: `First line⏎Second line⏎Third line`, one line, with ⏎ for each line break. |
+
+Run 2 by Claude with computer use on 2026-12-13, about 21:05–21:06. There were no input problems. Nothing was typed or saved, and Liner ▸ Quit Liner gave no prompt.
 
 ### Run 1
 
