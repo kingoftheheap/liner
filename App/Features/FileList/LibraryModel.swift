@@ -561,7 +561,8 @@ final class LibraryModel {
     /// Sets `key` to `value` (empty clears it) across `targets`, defaulting to the
     /// selection. Bulk edit when several files are selected (EDIT-01).
     func setField(_ key: String, value: String, targets: Set<URL>? = nil) {
-        editing.setField(key, values: value.isEmpty ? [] : [value], targets: targets ?? editTargets)
+        // `\\` in the text separates values (TAG-07, #34).
+        editing.setField(key, values: MultiValue.split(value), targets: targets ?? editTargets)
     }
 
     /// Records an in-progress edit so Save can commit it. Edits that would change nothing
@@ -1488,8 +1489,8 @@ final class LibraryModel {
             guard before != after else { return nil }
             return RestoreChange(
                 field: ColumnSpec.label(forKey: key) ?? key,
-                now: before.joined(separator: "; "),
-                restored: after.joined(separator: "; ")
+                now: MultiValue.join(before),
+                restored: MultiValue.join(after)
             )
         }
         if nowCover != restoredCover {

@@ -3511,3 +3511,26 @@ private func fileCount(under dir: URL) -> Int {
     await model.loadFiles([url])
     #expect(!model.hasUnsavedChanges)
 }
+
+/// #34: typing `\\` in a field saves separate values, and an unchanged multi-value field
+/// committed again changes nothing.
+@MainActor
+@Test func doubleBackslashSavesSeparateValues() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.flac", to: dir, named: "song.flac")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([url])
+    model.selection = [url]
+
+    model.setField(TagKey.artist, value: "Alice\\\\Bob")
+    await model.saveChanges()
+    #expect(TagStore.read(url: url)?.tags.all(TagKey.artist) == ["Alice", "Bob"])
+
+    await model.loadFiles([url])
+    model.selection = [url]
+    #expect(model.fieldState(TagKey.artist) == .uniform("Alice\\\\Bob"))
+    model.notePendingFieldEdit(TagKey.artist, value: "Alice\\\\Bob")
+    model.commitPendingFieldEdit()
+    #expect(!model.hasUnsavedChanges)
+}
