@@ -213,3 +213,26 @@ private func url(_ name: String) -> URL {
     #expect(!state.canUndo && !state.canRedo)
     #expect(state.pendingSaves().isEmpty)
 }
+
+/// #34: `\\` separates values; text without it is one value, kept exactly as typed.
+@Test func multiValueTextSplitsOnDoubleBackslash() {
+    #expect(MultiValue.split("Alice\\\\Bob") == ["Alice", "Bob"])
+    #expect(MultiValue.split("Alice \\\\ Bob \\\\ ") == ["Alice", "Bob"])
+    #expect(MultiValue.split("AC/DC") == ["AC/DC"])
+    #expect(MultiValue.split(" Spaced; Name ") == [" Spaced; Name "])
+    #expect(MultiValue.split("") == [])
+    #expect(MultiValue.join(["Alice", "Bob"]) == "Alice\\\\Bob")
+    #expect(MultiValue.split(MultiValue.join(["A", "B", "C"])) == ["A", "B", "C"])
+}
+
+/// #34: lists that differ after the first value read as mixed; equal lists as one value.
+@Test func fieldStateComparesWholeLists() {
+    let state = EditingState([
+        track("a.mp3", ["ARTIST": ["Alice", "Bob"]]),
+        track("b.mp3", ["ARTIST": ["Alice", "Carol"]]),
+        track("c.mp3", ["ARTIST": ["Alice", "Bob"]]),
+    ])
+    #expect(state.fieldState("ARTIST", targets: [url("a.mp3"), url("b.mp3")]) == .mixed)
+    #expect(state
+        .fieldState("ARTIST", targets: [url("a.mp3"), url("c.mp3")]) == .uniform("Alice\\\\Bob"))
+}

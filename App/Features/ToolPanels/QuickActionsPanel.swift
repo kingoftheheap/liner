@@ -302,7 +302,7 @@ struct QuickActionsPanel: View {
                 let edits = (compiled?.parse(importer.text(for: track.url)) ?? [:])
                     .map { (key: $0.key, values: [$0.value]) }
                     .sorted { $0.key < $1.key }
-                let summary = edits.map { "\($0.key)=\($0.values.joined(separator: "; "))" }
+                let summary = edits.map { "\($0.key)=\(MultiValue.join($0.values))" }
                     .joined(separator: ", ")
                 return Row(
                     id: "\(track.url.path)#import", url: track.url, fileName: track.fileName,
@@ -382,6 +382,6 @@ struct QuickActionsPanel: View {
     }
 
     private func display(_ values: [String]) -> String {
-        values.joined(separator: "; ")
+        MultiValue.join(values)
     }
 }

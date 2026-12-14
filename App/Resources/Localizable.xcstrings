@@ -932,7 +932,7 @@
     "Select a source, or add one with +." : {},
     "Select All Files" : {},
     "Select files in the list to edit their tags." : {},
-    "Select files, then type in the Tag Panel (⌥⌘I shows or hides it). With several files selected, a field shows “Multiple values” when they differ; typing a value sets it on all of them. You can also edit a cell in the file list directly." : {},
+    "Select files, then type in the Tag Panel (⌥⌘I shows or hides it). With several files selected, a field shows “Multiple values” when they differ; typing a value sets it on all of them. You can also edit a cell in the file list directly. A field can hold several values, such as two artists: they are shown separated by `\\\\` (two backslashes), and typing `\\\\` between names saves them as separate values." : {},
     "Separator" : {},
     "Set Cover" : {},
     "Set Value" : {},

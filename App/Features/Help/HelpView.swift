@@ -12,7 +12,7 @@ struct HelpView: View {
                     "Choose File ▸ Open Folder… (⌘O), or drop a folder or audio files on the window. Every file is selected after opening."
                 }
                 section("Edit tags") {
-                    "Select files, then type in the Tag Panel (⌥⌘I shows or hides it). With several files selected, a field shows “Multiple values” when they differ; typing a value sets it on all of them. You can also edit a cell in the file list directly."
+                    "Select files, then type in the Tag Panel (⌥⌘I shows or hides it). With several files selected, a field shows “Multiple values” when they differ; typing a value sets it on all of them. You can also edit a cell in the file list directly. A field can hold several values, such as two artists: they are shown separated by `\\\\` (two backslashes), and typing `\\\\` between names saves them as separate values."
                 }
                 section("Save") {
                     "Nothing is written until you choose File ▸ Save (⌘S). A dot before a file name marks unsaved changes. Undo (⌘Z) and Redo (⇧⌘Z) work on tag changes; cover changes can't be undone with ⌘Z."

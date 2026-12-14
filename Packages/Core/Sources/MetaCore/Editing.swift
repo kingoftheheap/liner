@@ -19,11 +19,12 @@ public extension FieldState {
 }
 
 public enum FieldAggregator {
-    /// Collapses one field's values across `tracks` into a `FieldState`. Compares the
-    /// first value of each track (common fields are single-valued).
+    /// Collapses one field's values across `tracks` into a `FieldState`. Compares each
+    /// track's whole list, shown joined by `MultiValue.separator`, so [A, B] and [A, C]
+    /// read as mixed (#34).
     public static func state(forKey key: String, in tracks: [LoadedTrack]) -> FieldState {
         guard !tracks.isEmpty else { return .absent }
-        let values = tracks.map { $0.tags.first(key) ?? "" }
+        let values = tracks.map { $0.display(key) }
         let first = values[0]
         guard values.allSatisfy({ $0 == first }) else { return .mixed }
         return first.isEmpty ? .absent : .uniform(first)

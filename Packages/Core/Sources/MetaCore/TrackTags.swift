@@ -71,8 +71,28 @@ public struct LoadedTrack: Sendable, Identifiable, Equatable {
         url.lastPathComponent
     }
 
-    /// Convenience accessor for a single display field.
+    /// A field's values as one editable string, separated by `MultiValue.separator`.
     public func display(_ key: String) -> String {
-        tags.all(key).joined(separator: "; ")
+        MultiValue.join(tags.all(key))
+    }
+}
+
+/// How a field's several values (TAG-07) are shown and typed in one text box: separated
+/// by `\\`, Mp3tag's convention (#34). `/` and `;` occur in real names (AC/DC), `\\` doesn't.
+public enum MultiValue {
+    public static let separator = "\\\\"
+
+    public static func join(_ values: [String]) -> String {
+        values.joined(separator: separator)
+    }
+
+    /// The values typed in `text`. Without a separator the text is one value, kept as typed;
+    /// with one, each part is trimmed and empty parts are dropped. Empty text is no values.
+    public static func split(_ text: String) -> [String] {
+        guard !text.isEmpty else { return [] }
+        guard text.contains(separator) else { return [text] }
+        return text.components(separatedBy: separator)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 }
