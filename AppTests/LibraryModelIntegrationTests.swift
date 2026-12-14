@@ -607,6 +607,30 @@ private enum Harness {
     #expect(model.alert?.title == "Couldn't Import Cover")
 }
 
+/// #39: a cover file name that leaves the audio file's folder is refused and reported,
+/// even when it names a real image.
+@MainActor
+@Test func actionGroupRefusesCoverOutsideTheFolder() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let album = dir.appendingPathComponent("Album")
+    try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+    let url = try Harness.copy("sample.mp3", to: album, named: "song.mp3")
+    try Harness.png
+        .write(to: dir.appendingPathComponent("private.png")) // a real image, one folder up
+
+    let model = Harness.model(backupIn: dir)
+    model.actionGroupStore = ActionGroupStore(fileURL: dir.appendingPathComponent("g.json"))
+    await model.loadFiles([url])
+    model.selection = [url]
+
+    await model.runActionGroup(
+        ActionGroup(name: "c", actions: [.importCover(filename: "../private.png")])
+    )
+    #expect(model.editing.pendingCover(for: url) == nil)
+    #expect(model.alert?.title == "Couldn't Import Cover")
+}
+
 /// The Export button names the file by the cover's decoded type (ART-05).
 @MainActor
 @Test func coverExportNameFollowsTheImageType() throws {

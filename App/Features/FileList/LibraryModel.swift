@@ -1102,9 +1102,10 @@ final class LibraryModel {
             let result = prepared.result(on: track.tags, url: track.url)
             edits += result.edits.map { (url: track.url, key: $0.key, values: $0.values) }
             if let filename = result.coverImportFilename {
+                // A name that isn't a plain file in the same folder is counted as missed (#39).
                 coverRequests.append(CoverRequest(
                     target: track.url,
-                    path: track.url.deletingLastPathComponent().appendingPathComponent(filename)
+                    path: CoverImport.location(of: filename, nextTo: track.url)
                 ))
             }
         }
@@ -1113,7 +1114,7 @@ final class LibraryModel {
         guard !coverRequests.isEmpty else { return }
         let loaded = await Task.detached(priority: .userInitiated) {
             coverRequests.compactMap { request -> LoadedCover? in
-                guard let data = try? Data(contentsOf: request.path),
+                guard let path = request.path, let data = CoverImport.read(path),
                       let mime = Self.decodedImageMimeType(data) else { return nil }
                 return LoadedCover(target: request.target, data: data, mime: mime)
             }
@@ -1135,7 +1136,8 @@ final class LibraryModel {
 
     private struct CoverRequest {
         let target: URL
-        let path: URL
+        /// Nil when the action's file name isn't allowed (#39).
+        let path: URL?
     }
 
     private struct LoadedCover {
