@@ -3603,3 +3603,37 @@ func restoreListsBackupsFromBeforeARename(pattern: String) async throws {
     #expect(FileManager.default.fileExists(atPath: renamed.path))
     #expect(model.backups(for: renamed).count == 2)
 }
+
+/// #52: a value with a line break, a tab and a direction mark is shown whole, with symbols,
+/// in the list and the Tag Panel; editing another field leaves it unchanged, and editing
+/// the shown text keeps the characters it stands for.
+@MainActor
+@Test func invisibleCharactersAreShownAndKept() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.flac", to: dir, named: "a.flac")
+    let raw = "Line one\nLine two\tTab\u{202E}3pm"
+
+    try TagWriter.update(path: url.path, backup: nil) { $0.setValues([raw], forKey: TagKey.title) }
+
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([url], selectingAll: true)
+    let shown = "Line one⏎Line two⇥Tab⟨RLO⟩3pm"
+    #expect(model.fieldState(TagKey.title).uniformValue == shown) // Tag Panel
+    let column = try #require(ColumnSpec.defaults.first { $0.id == TagKey.title })
+    #expect(try column.value(for: #require(model.visibleTracks.first)) == shown) // list
+
+    // Typing the shown text back unchanged is no edit.
+    model.notePendingFieldEdit(TagKey.title, value: shown)
+    #expect(model.pendingFieldEdit == nil)
+
+    // Editing another field leaves the title as it was.
+    model.setField(TagKey.album, value: "Album")
+    #expect(await model.saveChanges())
+    #expect(TagStore.read(url: url)?.tags.first(TagKey.title) == raw)
+
+    // Editing the shown title keeps the characters the symbols stand for.
+    model.setField(TagKey.title, value: shown + " (edit)")
+    #expect(await model.saveChanges())
+    #expect(TagStore.read(url: url)?.tags.first(TagKey.title) == raw + " (edit)")
+}
