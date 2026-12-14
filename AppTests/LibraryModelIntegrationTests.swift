@@ -3379,6 +3379,25 @@ private func fileCount(under dir: URL) -> Int {
     #expect(!reopened.customFieldKeys.contains(TagKey.comment))
 }
 
+/// #47: adding a field reports what happened, so the Tag Panel can say a field already
+/// exists (names are capitalized: "My=Key" and "MY=KEY" are the same) or was shown again.
+@MainActor
+@Test func addingAFieldReportsWhatHappened() throws {
+    let suite = "liner.tests.addfield.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = onboardingModel(defaults)
+
+    #expect(model.addCustomField("My=Key") == .added("MY=KEY"))
+    #expect(model.addCustomField(" MY=KEY ") == .alreadyShown("MY=KEY"))
+    #expect(model.customFieldKeys.filter { $0 == "MY=KEY" }.count == 1)
+
+    #expect(model.addCustomField("title") == .alreadyShown(TagKey.title)) // standard, shown
+    model.setTagPanelField(TagKey.comment, shown: false)
+    #expect(model.addCustomField("Comment") == .shownAgain(TagKey.comment))
+    #expect(model.addCustomField("   ") == .empty)
+}
+
 /// CST-01: a custom field can be a column, shows its values, and stays in the Columns
 /// menu after it is removed from the Tag Panel, so the column can still be hidden.
 @MainActor
