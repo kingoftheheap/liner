@@ -976,6 +976,7 @@
     "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)" : {},
     "The file is too large to be saved edits." : {},
     "The network connection was lost." : {},
+    "The pattern took too long and was stopped. Try a simpler one." : {},
     "The request timed out." : {},
     "The request was cancelled." : {},
     "The request would not use HTTPS — refused." : {},

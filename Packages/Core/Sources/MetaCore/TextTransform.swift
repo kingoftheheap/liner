@@ -115,6 +115,12 @@ public enum TextTransform {
 
         private let kind: Kind
 
+        /// True once a regex replacement ran out of time (and left its text unchanged).
+        public var timedOut: Bool {
+            if case let .regex(timeLimited, _) = kind { return timeLimited.hasTimedOut }
+            return false
+        }
+
         public init(
             find: String, replace: String, regex: Bool,
             caseInsensitive: Bool = false, groupReferences: Bool = false,

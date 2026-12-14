@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The result of running a `TimeLimitedRegex` operation.
 public enum RegexOutcome<T: Sendable>: Sendable {
@@ -13,14 +14,32 @@ extension RegexOutcome: Equatable where T: Equatable {}
 /// user-supplied pattern (QA-03, and later M7c custom source field extraction) can't hang
 /// the caller or run away on adversarial input.
 ///
-/// The deadline is checked between matches during enumeration, so many-match runaway work
-/// (e.g. a trivial pattern over a huge string) is genuinely stopped. A single
-/// catastrophically-backtracking match cannot be preempted this way — `NSRegularExpression`
-/// gives no mid-match cancellation hook — so `maxInputLength` is what contains that case.
+/// Every operation enumerates with `.reportProgress`, so the engine calls back while it is
+/// still matching and the deadline stops even a single catastrophically backtracking match
+/// (#35). Once one call times out, later calls on the same instance return `.timedOut`
+/// at once: the pattern is too slow, and a preview over many files then costs one
+/// deadline, not one per file (#35, #36).
 public struct TimeLimitedRegex: Sendable {
     private let expression: NSRegularExpression
     private let deadline: Duration
     private let maxInputLength: Int
+    private let tripWire = TripWire()
+
+    /// Set once any call on this instance (or a copy) has timed out.
+    public var hasTimedOut: Bool {
+        tripWire.isTripped
+    }
+
+    private final class TripWire: Sendable {
+        private let tripped = Mutex(false)
+        var isTripped: Bool {
+            tripped.withLock { $0 }
+        }
+
+        func trip() {
+            tripped.withLock { $0 = true }
+        }
+    }
 
     public init?(
         pattern: String,
@@ -38,19 +57,24 @@ public struct TimeLimitedRegex: Sendable {
 
     public func replace(in string: String, template: String) -> RegexOutcome<String> {
         guard string.utf16.count <= maxInputLength else { return .inputTooLong }
+        guard !hasTimedOut else { return .timedOut }
         let deadlineInstant = ContinuousClock.now.advanced(by: deadline)
         let fullRange = NSRange(string.startIndex..., in: string)
         var result = ""
         var lastEnd = string.startIndex
         var didTimeOut = false
 
-        expression.enumerateMatches(in: string, options: [], range: fullRange) { match, _, stop in
-            guard let match, let matchRange = Range(match.range, in: string) else { return }
-            result += string[lastEnd ..< matchRange.lowerBound]
-            result += expression.replacementString(
-                for: match, in: string, offset: 0, template: template
-            )
-            lastEnd = matchRange.upperBound
+        // .reportProgress: see firstMatch. Without it a match that backtracks for seconds
+        // never reached the deadline check (#35).
+        expression.enumerateMatches(in: string, options: [.reportProgress], range: fullRange) {
+            match, _, stop in
+            if let match, let matchRange = Range(match.range, in: string) {
+                result += string[lastEnd ..< matchRange.lowerBound]
+                result += expression.replacementString(
+                    for: match, in: string, offset: 0, template: template
+                )
+                lastEnd = matchRange.upperBound
+            }
             if ContinuousClock.now >= deadlineInstant {
                 didTimeOut = true
                 stop.pointee = true
@@ -58,6 +82,7 @@ public struct TimeLimitedRegex: Sendable {
         }
 
         if didTimeOut {
+            tripWire.trip()
             return .timedOut
         }
         result += string[lastEnd...]
@@ -65,10 +90,24 @@ public struct TimeLimitedRegex: Sendable {
     }
 
     public func firstMatch(in string: String, group: Int) -> RegexOutcome<String?> {
+        switch firstMatchGroups(in: string) {
+        case let .completed(groups):
+            .completed(groups.flatMap { group < $0.count ? $0[group] : nil })
+        case .timedOut:
+            .timedOut
+        case .inputTooLong:
+            .inputTooLong
+        }
+    }
+
+    /// Every capture group of the first match (index 0 is the whole match; a group that
+    /// took no part is nil), or nil when nothing matches.
+    public func firstMatchGroups(in string: String) -> RegexOutcome<[String?]?> {
         guard string.utf16.count <= maxInputLength else { return .inputTooLong }
+        guard !hasTimedOut else { return .timedOut }
         let deadlineInstant = ContinuousClock.now.advanced(by: deadline)
         let fullRange = NSRange(string.startIndex..., in: string)
-        var found: String??
+        var found: [String?]?
         var didTimeOut = false
 
         // .reportProgress makes the engine call the block periodically with a nil match
@@ -80,8 +119,9 @@ public struct TimeLimitedRegex: Sendable {
                               range: fullRange)
             { match, _, stop in
                 if let match {
-                    let groupRange = match.range(at: group)
-                    found = Range(groupRange, in: string).map { String(string[$0]) }
+                    found = (0 ..< match.numberOfRanges).map {
+                        Range(match.range(at: $0), in: string).map { String(string[$0]) }
+                    }
                     stop.pointee = true
                     return
                 }
@@ -95,6 +135,7 @@ public struct TimeLimitedRegex: Sendable {
             return .completed(found)
         }
         if didTimeOut {
+            tripWire.trip()
             return .timedOut
         }
         return .completed(nil)
