@@ -106,6 +106,7 @@ public struct BackupStore: Sendable {
     public func backups(for fileURL: URL) -> [URL] {
         let source = fileURL.resolvingSymlinksInPath()
         let folder = folder(for: source)
+
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path),
               let pattern = try? NSRegularExpression(pattern: "^"
                   + NSRegularExpression.escapedPattern(for: Self.baseName(source.lastPathComponent))
@@ -129,6 +130,41 @@ public struct BackupStore: Sendable {
         return found.sorted {
             ($0.date, $0.suffix) > ($1.date, $1.suffix)
         }.map(\.url)
+    }
+
+    /// Renames `backups` (from `backups(for:)`, newest first) to the name and folder of the
+    /// file now at `newPath`, so Restore still lists them after a rename (#45). The caller
+    /// lists them before anything moves, so a batch that swaps two names keeps each file's
+    /// backups apart. Each keeps its time stamp; one that can't be moved stays where it was.
+    /// Returns how many moved.
+    @discardableResult
+    public func moveBackups(_ backups: [URL], to newPath: URL) -> Int {
+        let newPath = newPath.resolvingSymlinksInPath()
+        guard !backups.isEmpty,
+              let stampPattern =
+              try? NSRegularExpression(pattern: #"\.(\d{8}-\d{6}Z?)\.bak(?:\.\d+)?$"#)
+        else { return 0 }
+        let folder = folder(for: newPath)
+        guard (try? FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true
+        )) != nil else { return 0 }
+        var moved = 0
+        // Oldest first, so when two share a stamp the older keeps the lower suffix.
+        for backup in backups.reversed() {
+            let name = backup.lastPathComponent as NSString
+            guard let match = stampPattern.firstMatch(
+                in: name as String, range: NSRange(location: 0, length: name.length)
+            ) else { continue }
+            let stamp = name.substring(with: match.range(at: 1))
+            let target = folder.appendingPathComponent(
+                "\(Self.baseName(newPath.lastPathComponent)).\(stamp).bak"
+            )
+            let destination = FileSafety.uniqueSibling(target)
+            if (try? FileManager.default.moveItem(at: backup, to: destination)) != nil {
+                moved += 1
+            }
+        }
+        return moved
     }
 
     public enum RestoreError: Error, Equatable, LocalizedError {

@@ -3558,3 +3558,29 @@ private func fileCount(under dir: URL) -> Int {
     model.commitPendingFieldEdit()
     #expect(!model.hasUnsavedChanges)
 }
+
+/// #45: after a rename, Restore from Backup lists the backups made under the file's
+/// earlier name too (the tag-edit backup and the one taken before the rename), also when
+/// the rename moved the file into a new folder.
+@MainActor
+@Test(arguments: ["%title%", "%artist%/%title%"])
+func restoreListsBackupsFromBeforeARename(pattern: String) async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.mp3", to: dir, named: "old.mp3")
+
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([url])
+    model.selection = [url]
+    model.setField("TITLE", value: "New Name")
+    model.setField("ARTIST", value: "Band")
+    #expect(await model.saveChanges()) // backup 1, under old.mp3
+    #expect(model.backups(for: url).count == 1)
+
+    await model.performRename(pattern: pattern) // backup 2, under old.mp3
+    let renamed = pattern == "%title%"
+        ? dir.appendingPathComponent("New Name.mp3")
+        : dir.appendingPathComponent("Band/New Name.mp3")
+    #expect(FileManager.default.fileExists(atPath: renamed.path))
+    #expect(model.backups(for: renamed).count == 2)
+}

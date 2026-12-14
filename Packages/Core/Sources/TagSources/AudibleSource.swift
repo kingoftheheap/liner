@@ -80,7 +80,11 @@ public struct AudibleSource: TagSource {
         guard let url = AudibleResponse.coverURL(book.image) else {
             return nil
         }
-        let (data, response) = try await client.get(url, limiter: nil)
+        let (data, response) = try await client.get(
+            url,
+            limiter: nil,
+            maxBytes: ResponseLimit.cover
+        )
         if response.statusCode == 404 {
             return nil
         }

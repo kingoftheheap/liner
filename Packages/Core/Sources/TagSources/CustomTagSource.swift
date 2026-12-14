@@ -343,22 +343,9 @@ public struct CustomTagSource: TagSource {
         return url.host?.caseInsensitiveCompare(templateHost) == .orderedSame
     }
 
-    /// Rejects an oversized response once it's already fully in memory — checked against both
-    /// the advertised `Content-Length` and the actual byte count read, since the header is
-    /// advisory and a hostile or broken server can omit or lie about it. This is a processing
-    /// guard, not a download guard: `HTTPClient.fetch` has already read the whole body into
-    /// memory by the time this runs, so a hostile server can still force that much memory use
-    /// before the oversized response gets rejected here. Aborting mid-transfer would need
-    /// streaming support in the `HTTPClient` protocol itself — a separate, larger change.
+    /// Rejects an oversized response; see `ResponseLimit.check`, which this forwards to.
     public static func checkCap(response: HTTPURLResponse, data: Data, maxBytes: Int) throws {
-        if let lengthHeader = response.value(forHTTPHeaderField: "Content-Length"),
-           let declaredLength = Int(lengthHeader), declaredLength > maxBytes
-        {
-            throw SourceError.decode
-        }
-        guard data.count <= maxBytes else {
-            throw SourceError.decode
-        }
+        try ResponseLimit.check(response, data: data, maxBytes: maxBytes)
     }
 
     // MARK: - URL building

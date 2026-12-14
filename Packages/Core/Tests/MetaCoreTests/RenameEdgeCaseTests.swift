@@ -130,7 +130,13 @@ private func read(_ url: URL) throws -> String {
     let names = try FileManager.default.contentsOfDirectory(atPath: d.path).sorted()
     #expect(names == ["One.mp3", "Two.mp3", "backups"])
     let backups = FileManager.default.enumerator(at: store.root, includingPropertiesForKeys: nil)?
-        .allObjects.compactMap { $0 as? URL }.filter { $0.pathExtension == "bak" } ?? []
+        .allObjects.compactMap { $0 as? URL }
+        // ".bak" or ".bak.1": a backup that moves with its file (#45) takes a suffix when the
+        // other file's backup still holds the same stamp under that name.
+        .filter {
+            $0.lastPathComponent.range(of: #"\.bak(\.\d+)?$"#, options: .regularExpression) != nil
+        }
+        ?? []
     #expect(backups.count == 2)
 }
 
