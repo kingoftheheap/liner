@@ -164,6 +164,22 @@ private func url(_ name: String) -> URL {
     #expect(next[0].coverChange == .remove)
 }
 
+/// #31: the edits in a pending save, re-aimed at a renamed file, reproduce it there.
+@Test func pendingSaveFieldChangesMoveToANewURL() {
+    var state = EditingState([track("a.mp3", ["TITLE": ["T"], "GENRE": ["Rock"]])])
+    state.setField("TITLE", values: ["New"], targets: [url("a.mp3")])
+    state.setField("GENRE", values: [], targets: [url("a.mp3")])
+    let changes = state.pendingSaves()[0].fieldChanges(to: url("b.mp3"))
+    #expect(changes == [
+        FieldChange(key: "GENRE", values: [], targets: [url("b.mp3")]),
+        FieldChange(key: "TITLE", values: ["New"], targets: [url("b.mp3")]),
+    ])
+
+    var moved = EditingState([track("b.mp3", ["TITLE": ["T"], "GENRE": ["Rock"]])])
+    moved.setFields(changes)
+    #expect(moved.tracks[0].tags == state.tracks[0].tags)
+}
+
 /// #31: a cover staged before the save and not changed during it is cleared as saved.
 @Test func coverWrittenBySaveIsCleared() {
     var state = EditingState([track("a.mp3", ["TITLE": ["T"]])])

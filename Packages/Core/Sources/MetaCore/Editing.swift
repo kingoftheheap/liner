@@ -72,6 +72,18 @@ public struct PendingSave: Sendable, Equatable {
         self.baseline = baseline
         self.coverChange = coverChange
     }
+
+    /// The field edits this save holds, aimed at `url`: every field whose values differ
+    /// from the baseline, an empty list for one removed. Used to put back edits made while
+    /// a rename or restore ran, after the list reloads (#31).
+    public func fieldChanges(to url: URL) -> [FieldChange] {
+        let keys = Set(track.tags.fields.keys).union(baseline.fields.keys)
+        return keys.sorted().compactMap { key in
+            let values = track.tags.all(key)
+            guard values != baseline.all(key) else { return nil }
+            return FieldChange(key: key, values: values, targets: [url])
+        }
+    }
 }
 
 public enum TagEditor {

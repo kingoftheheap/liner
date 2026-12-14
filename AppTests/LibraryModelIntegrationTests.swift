@@ -3475,3 +3475,39 @@ private func fileCount(under dir: URL) -> Int {
 
     #expect(onboardingModel(defaults).savedRenamePatterns == model.savedRenamePatterns)
 }
+
+/// #31: the reload after a rename puts back an edit typed while the rename ran (here the
+/// file is moved by hand, then the model reloads the way `performRenames` does).
+@MainActor
+@Test func editTypedDuringRenameSurvivesTheReload() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let old = try Harness.copy("sample.flac", to: dir, named: "old.flac")
+    let new = dir.appendingPathComponent("new.flac")
+
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([old])
+    model.selection = [old]
+    try FileManager.default.moveItem(at: old, to: new)
+    model.setField(TagKey.title, value: "Typed During Rename")
+    await model.loadFiles([new], keepingEdits: [old.standardizedFileURL: new])
+
+    #expect(model.isDirty(new))
+    #expect(model.tracks.first?.tags.first(TagKey.title) == "Typed During Rename")
+    await model.saveChanges()
+    #expect(TagStore.read(url: new)?.tags.first(TagKey.title) == "Typed During Rename")
+}
+
+/// #31: a plain reload (Open Folder, Reload) still starts clean.
+@MainActor
+@Test func plainReloadDropsUnsavedEdits() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.flac", to: dir, named: "song.flac")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([url])
+    model.selection = [url]
+    model.setField(TagKey.title, value: "Dropped")
+    await model.loadFiles([url])
+    #expect(!model.hasUnsavedChanges)
+}
