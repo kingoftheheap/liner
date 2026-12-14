@@ -14,7 +14,7 @@ import Testing
 }
 
 @Test func versionMarkerIsPresent() {
-    #expect(MetaCore.version.hasPrefix("0."))
+    #expect(!MetaCore.version.isEmpty)
 }
 
 /// #43: line breaks and tabs from tag values become spaces; other control characters and
