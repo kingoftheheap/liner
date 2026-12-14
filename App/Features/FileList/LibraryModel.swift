@@ -609,17 +609,37 @@ final class LibraryModel {
         editing.setField(key, values: [], targets: targets ?? editTargets)
     }
 
-    /// Adds an arbitrary field to the Tag Panel for editing (CST-04). Adding a hidden
-    /// standard field shows it again.
-    func addCustomField(_ key: String) {
+    /// What `addCustomField` did, so the Tag Panel can say so (#47).
+    enum AddFieldOutcome: Equatable {
+        case added(String)
+        /// A hidden standard field, shown again.
+        case shownAgain(String)
+        /// Already in the panel (names are capitalized, so "My=Key" is "MY=KEY").
+        case alreadyShown(String)
+        case empty
+    }
+
+    /// Adds an arbitrary field to the Tag Panel for editing (CST-04), named in capitals.
+    /// Adding a hidden standard field shows it again; adding one already shown changes
+    /// nothing, and the outcome says so (#47).
+    @discardableResult
+    func addCustomField(_ key: String) -> AddFieldOutcome {
         let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !normalized.isEmpty, !customFieldKeys.contains(normalized) else { return }
+        guard !normalized.isEmpty else { return .empty }
+        if tagPanelFieldKeys.contains(normalized) {
+            return .alreadyShown(normalized)
+        }
         if ColumnSpec.candidates.contains(where: { $0.key == normalized }) {
             hiddenTagPanelFields.removeAll { $0 == normalized }
-            return
+            return .shownAgain(normalized)
         }
         customFieldKeys.append(normalized)
+        return .added(normalized)
     }
+
+    /// The Tag Panel field to focus next (#47): set after adding a field, cleared by the
+    /// row that takes focus.
+    var tagPanelFocusRequest: String?
 
     /// Takes a custom field off the Tag Panel (CST-02). The tag itself stays in the files,
     /// and a column showing it stays until the user hides it.

@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 struct TagPanel: View {
     @Bindable var model: LibraryModel
     @State private var newFieldName = ""
+    /// What the last Add did, when that needs saying (#47).
+    @State private var addNote: String?
 
     var body: some View {
         if model.tracks.isEmpty {
@@ -25,52 +27,93 @@ struct TagPanel: View {
                 description: Text("Select files in the list to edit their tags.")
             )
         } else {
-            Form {
-                CoverArtSection(model: model)
-                Section("Tags — \(model.selection.count) selected") {
-                    ForEach(model.tagPanelFieldKeys, id: \.self) { key in
-                        TagPanelRow(
-                            label: ColumnSpec.displayName(forKey: key), key: key, model: model
-                        )
-                        .contextMenu {
-                            Button(model.customFieldKeys.contains(key)
-                                ? "Remove Field" : "Hide Field")
-                            {
-                                model.setTagPanelField(key, shown: false)
+            ScrollViewReader { scroll in
+                Form {
+                    CoverArtSection(model: model)
+                    Section("Tags — \(model.selection.count) selected") {
+                        ForEach(model.tagPanelFieldKeys, id: \.self) { key in
+                            TagPanelRow(
+                                label: ColumnSpec.displayName(forKey: key), key: key, model: model
+                            )
+                            .id(key)
+                            .contextMenu {
+                                Button(model.customFieldKeys.contains(key)
+                                    ? "Remove Field" : "Hide Field")
+                                {
+                                    model.setTagPanelField(key, shown: false)
+                                }
                             }
                         }
                     }
-                }
-                Section("Fields") {
-                    HStack {
-                        TextField("Field name", text: $newFieldName)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit(addField)
-                        Button("Add", action: addField)
-                            .disabled(newFieldName.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    Menu("Show or Hide Fields") {
-                        ForEach(ColumnSpec.candidates.map(\.key) + model.customFieldKeys,
-                                id: \.self)
-                        { key in
-                            Toggle(ColumnSpec.displayName(forKey: key), isOn: Binding(
-                                get: { model.isTagPanelFieldShown(key) },
-                                set: { model.setTagPanelField(key, shown: $0) }
-                            ))
+                    Section("Fields") {
+                        HStack {
+                            TextField("Field name", text: $newFieldName)
+                                .textFieldStyle(.roundedBorder)
+                                .onSubmit { addField(scroll) }
+                                .onChange(of: newFieldName) { _, new in
+                                    if !new.isEmpty { addNote = nil }
+                                }
+                            Button("Add") { addField(scroll) }
+                                .disabled(newFieldName.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
+                        if let caption = addFieldCaption {
+                            Text(caption)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Menu("Show or Hide Fields") {
+                            ForEach(ColumnSpec.candidates.map(\.key) + model.customFieldKeys,
+                                    id: \.self)
+                            { key in
+                                Toggle(ColumnSpec.displayName(forKey: key), isOn: Binding(
+                                    get: { model.isTagPanelFieldShown(key) },
+                                    set: { model.setTagPanelField(key, shown: $0) }
+                                ))
+                            }
+                        }
+                        .help(
+                            "Choose the fields this panel shows. Unticking an added field removes it; its values stay in the files."
+                        )
                     }
-                    .help(
-                        "Choose the fields this panel shows. Unticking an added field removes it; its values stay in the files."
-                    )
                 }
+                .formStyle(.grouped)
             }
-            .formStyle(.grouped)
         }
     }
 
-    private func addField() {
-        model.addCustomField(newFieldName)
+    /// While typing, the capitalized name the field will get; after Add, what happened.
+    private var addFieldCaption: String? {
+        let typed = newFieldName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty {
+            let name = typed.uppercased()
+            return name == typed ? nil :
+                String(localized: "Adds “\(name)”: field names are capitals.")
+        }
+        return addNote
+    }
+
+    private func addField(_ scroll: ScrollViewProxy) {
+        let outcome = model.addCustomField(newFieldName)
         newFieldName = ""
+        let key: String
+        switch outcome {
+        case .empty:
+            return
+        case let .added(added):
+            key = added
+            addNote = nil
+        case let .shownAgain(shown):
+            key = shown
+            addNote = String(localized: "Showed “\(ColumnSpec.displayName(forKey: shown))” again.")
+        case let .alreadyShown(existing):
+            key = existing
+            addNote = String(
+                localized: "“\(ColumnSpec.displayName(forKey: existing))” is already in this panel."
+            )
+        }
+        // Take the user to the field, new or existing, ready for its value.
+        model.tagPanelFocusRequest = key
+        withAnimation { scroll.scrollTo(key, anchor: .center) }
     }
 }
 
@@ -110,7 +153,11 @@ private struct TagPanelRow: View {
             }
             .foregroundStyle(.tertiary)
         }
-        .onAppear { text = display }
+        .onAppear {
+            text = display
+            takeFocusIfRequested()
+        }
+        .onChange(of: model.tagPanelFocusRequest) { takeFocusIfRequested() }
         .onChange(of: display) { _, newValue in
             if !focused {
                 text = newValue
@@ -139,6 +186,13 @@ private struct TagPanelRow: View {
                 text = model.fieldState(key).uniformValue ?? ""
             }
         }
+    }
+
+    /// Focuses this row when the panel asked for it after Add (#47).
+    private func takeFocusIfRequested() {
+        guard model.tagPanelFocusRequest == key else { return }
+        model.tagPanelFocusRequest = nil
+        focused = true
     }
 
     private func commit() {
