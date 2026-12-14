@@ -953,7 +953,7 @@ final class LibraryModel {
             }
             return SaveOutcome(saved: ok, failures: failures)
         }.value
-        editing.markSaved(outcome.saved)
+        editing.markSaved(pending.filter { outcome.saved.contains($0.track.url) })
         tickSaveIfClean()
         isLoading = false
         alert = outcome.failures.isEmpty ? nil : AppAlert(
@@ -987,6 +987,10 @@ final class LibraryModel {
         case TagWriter.WriteError.saveFailed:
             String(
                 localized: "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)"
+            )
+        case let TagWriter.WriteError.fieldsNotSupported(_, keys):
+            String(
+                localized: "this file type can't store the field \(keys.joined(separator: ", ")), so nothing was saved. Remove or rename that field, then save again."
             )
         case FileSafety.Violation.symbolicLink:
             String(localized: "it is a symbolic link (Liner won't write through links)")

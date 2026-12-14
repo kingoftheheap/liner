@@ -17,6 +17,7 @@ long long tk_duration_ms(TKFile *f); // -1 when the file has no audio properties
 // Generic key/value access over TagLib's unified property map.
 // Caller frees returned strings with tk_free_string / arrays with tk_free_strings.
 char  **tk_property(TKFile *f, const char *key, size_t *out_count); // multi-value
+// False when the format can't store `key` (the value is then not set).
 bool    tk_set_property(TKFile *f, const char *key, const char *const *values, size_t count);
 char  **tk_all_keys(TKFile *f, size_t *out_count);
 

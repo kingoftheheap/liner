@@ -150,3 +150,62 @@ private func date(_ second: Int) -> Date {
     #expect(!fm.fileExists(atPath: mirrorParent.path)) // it held only .DS_Store
     #expect(store.totalSize() == 10)
 }
+
+/// #32: stamps are UTC, so a backup made after the clock goes back (here the 2026 US
+/// fall-back hour, 01:50 EDT then 01:10 EST) is still the newest and is the one kept.
+@Test func newestBackupSurvivesTheClockGoingBack() throws {
+    let work = try workDir("dst")
+    defer { try? FileManager.default.removeItem(at: work) }
+    let song = work.appendingPathComponent("song.mp3")
+    var store = BackupStore(root: work.appendingPathComponent("backups"), keepPerFile: 1)
+    let first = Date(timeIntervalSince1970: 1_793_512_200) // 2026-11-01 05:50 UTC
+    try "OLDER".write(to: song, atomically: true, encoding: .utf8)
+    try store.backup(song, at: first)
+    try "NEWER".write(to: song, atomically: true, encoding: .utf8)
+    let newer = try store.backup(song, at: first + 20 * 60)
+
+    #expect(store.backups(for: song) == [newer])
+    #expect(try String(contentsOf: newer, encoding: .utf8) == "NEWER")
+    #expect(newer.lastPathComponent == "song.mp3.20261101-061000Z.bak")
+    #expect(BackupStore.date(of: newer) == first + 20 * 60)
+}
+
+/// #32: backups named in local time by earlier versions are still listed, and sorted by
+/// time with the new UTC ones.
+@Test func localTimeBackupsFromEarlierVersionsAreStillListed() throws {
+    let work = try workDir("legacy")
+    defer { try? FileManager.default.removeItem(at: work) }
+    let song = work.appendingPathComponent("song.mp3")
+    try "x".write(to: song, atomically: true, encoding: .utf8)
+    let store = BackupStore(root: work.appendingPathComponent("backups"), keepPerFile: 0)
+    let new = try store.backup(song, at: date(0))
+    let legacy = new.deletingLastPathComponent()
+        .appendingPathComponent("song.mp3.20200101-120000.bak")
+    try "old".write(to: legacy, atomically: true, encoding: .utf8)
+
+    #expect(store.backups(for: song) == [new, legacy])
+    #expect(BackupStore.date(of: legacy) != nil)
+}
+
+/// #37: a file whose name leaves no room for the stamp is still backed up, listed and
+/// restored; two long names that differ only at the end keep separate backups.
+@Test func filesWithLongNamesCanBeBackedUpAndRestored() throws {
+    let work = try workDir("long")
+    defer { try? FileManager.default.removeItem(at: work) }
+    let stem = String(repeating: "a", count: 240)
+    let one = work.appendingPathComponent(stem + "1.mp3")
+    let two = work.appendingPathComponent(stem + "2.mp3")
+    try "one".write(to: one, atomically: true, encoding: .utf8)
+    try "two".write(to: two, atomically: true, encoding: .utf8)
+    let store = BackupStore(root: work.appendingPathComponent("backups"), keepPerFile: 0)
+
+    let backup = try store.backup(one)
+    try store.backup(two)
+    #expect(backup.lastPathComponent.utf8.count <= 255)
+    #expect(store.backups(for: one) == [backup])
+    #expect(store.backups(for: two).count == 1)
+
+    try "changed".write(to: one, atomically: true, encoding: .utf8)
+    try store.restore(backup, to: one)
+    #expect(try String(contentsOf: one, encoding: .utf8) == "one")
+}

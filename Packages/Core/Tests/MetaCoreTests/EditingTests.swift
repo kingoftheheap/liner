@@ -124,7 +124,7 @@ private func url(_ name: String) -> URL {
     #expect(pending.count == 1)
     #expect(pending[0].coverChange == .set(data: png, mimeType: "image/png"))
 
-    state.markSaved([url("a.mp3")])
+    state.markSaved(pending)
     #expect(!state.hasUnsavedChanges)
     #expect(state.pendingCover(for: url("a.mp3")) == nil)
 }
@@ -134,13 +134,45 @@ private func url(_ name: String) -> URL {
     state.setField("TITLE", values: ["New"], targets: [url("a.mp3")])
     #expect(state.pendingSaves().count == 1)
 
-    state.markSaved([url("a.mp3")])
+    state.markSaved(state.pendingSaves())
     #expect(!state.hasUnsavedChanges)
     #expect(state.pendingSaves().isEmpty)
 
     // a further edit is dirty again relative to the saved baseline
     state.setField("TITLE", values: ["Newer"], targets: [url("a.mp3")])
     #expect(state.dirtyCount == 1)
+}
+
+/// #31: an edit or cover change made while a save runs isn't in the written snapshot, so
+/// marking that snapshot saved leaves it unsaved, ready for the next save.
+@Test func editsMadeDuringASaveStayUnsaved() {
+    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    var state = EditingState([track("a.mp3", ["TITLE": ["orig"]])])
+    state.setField("TITLE", values: ["one"], targets: [url("a.mp3")])
+    state.setCover(.set(data: png, mimeType: "image/png"), targets: [url("a.mp3")])
+    let written = state.pendingSaves()
+
+    state.setField("TITLE", values: ["two"], targets: [url("a.mp3")])
+    state.setCover(.remove, targets: [url("a.mp3")])
+    state.markSaved(written)
+
+    #expect(state.hasUnsavedChanges)
+    let next = state.pendingSaves()
+    #expect(next.count == 1)
+    #expect(next[0].baseline.all("TITLE") == ["one"])
+    #expect(next[0].track.tags.all("TITLE") == ["two"])
+    #expect(next[0].coverChange == .remove)
+}
+
+/// #31: a cover staged before the save and not changed during it is cleared as saved.
+@Test func coverWrittenBySaveIsCleared() {
+    var state = EditingState([track("a.mp3", ["TITLE": ["T"]])])
+    state.setCover(.remove, targets: [url("a.mp3")])
+    let written = state.pendingSaves()
+    state.setField("TITLE", values: ["U"], targets: [url("a.mp3")])
+    state.markSaved(written)
+    #expect(state.pendingCover(for: url("a.mp3")) == nil)
+    #expect(state.dirtyCount == 1) // the title typed during the save
 }
 
 /// #50: Don't Save puts every file back to its on-disk baseline at once, drops staged
@@ -151,7 +183,7 @@ private func url(_ name: String) -> URL {
         track("b.mp3", ["TITLE": ["B"]]),
     ])
     state.setField("TITLE", values: ["Saved"], targets: [url("b.mp3")])
-    state.markSaved([url("b.mp3")])
+    state.markSaved(state.pendingSaves())
     state.setField("TITLE", values: ["Edited"], targets: [url("a.mp3"), url("b.mp3")])
     state.undo()
     state.setField("TITLE", values: ["Edited"], targets: [url("a.mp3")])

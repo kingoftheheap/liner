@@ -145,6 +145,52 @@ func coverRoundTripAndPreserve(fixture: String) throws {
     }
 }
 
+/// #33: a field name the format can't store fails the save with that name, and the file
+/// is left as it was; a name the format can store saves normally.
+@Test func unsupportedFieldNamesFailTheSave() throws {
+    for (fixture, bad) in [
+        ("sample.flac", "MY=KEY"),
+        ("sample.ogg", "LOWER~"),
+        ("sample.m4a", "ÄRTIST"),
+    ] {
+        let path = try Fixtures.copyToTemp(fixture)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let before = try Data(contentsOf: URL(fileURLWithPath: path))
+
+        #expect(throws: TagWriter.WriteError.fieldsNotSupported(path: path, keys: [bad])) {
+            try TagWriter.update(path: path, backup: nil) {
+                $0.setValues(["changed"], forKey: "TITLE")
+                $0.setValues(["x"], forKey: bad)
+            }
+        }
+        #expect(try Data(contentsOf: URL(fileURLWithPath: path)) == before, "\(fixture)")
+
+        try TagWriter.update(path: path, backup: nil) {
+            $0.setValues(["fine"], forKey: "MYKEY")
+        }
+        #expect(try #require(TagFile.open(path: path)).values(forKey: "MYKEY") == ["fine"])
+    }
+}
+
+/// #37: a file whose name is near the 255-character limit can be saved, with a backup.
+@Test func atomicWriterSavesFilesWithLongNames() throws {
+    let copy = try Fixtures.copyToTemp("sample.mp3")
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("twlong-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let long = dir.appendingPathComponent(String(repeating: "b", count: 250) + ".mp3")
+    try FileManager.default.moveItem(at: URL(fileURLWithPath: copy), to: long)
+    let store = BackupStore(root: dir.appendingPathComponent("backups"))
+
+    try TagWriter.update(path: long.path, backup: store) {
+        $0.setValues(["Long Name"], forKey: "TITLE")
+    }
+
+    #expect(try #require(TagFile.open(path: long.path)).values(forKey: "TITLE") == ["Long Name"])
+    #expect(store.backups(for: long).count == 1)
+}
+
 /// The atomic writer applies edits, swaps the file in place (NFR-02), and backs up
 /// the original first.
 @Test func atomicWriterReplacesOriginalAndBacksUp() throws {

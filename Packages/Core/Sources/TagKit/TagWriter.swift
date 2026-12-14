@@ -7,9 +7,11 @@ import MetaCore
 /// change, the pristine original is copied to the backup store so the edit can be
 /// rolled back.
 public enum TagWriter {
-    public enum WriteError: Error {
+    public enum WriteError: Error, Equatable {
         case openFailed(String)
         case saveFailed(String)
+        /// The format can't store these field names; nothing was written (#33).
+        case fieldsNotSupported(path: String, keys: [String])
     }
 
     /// Backs up the original, copies `path` to a sibling temp file, applies `mutate`,
@@ -31,7 +33,8 @@ public enum TagWriter {
         // isn't listed by the scanner.
         let ext = url.pathExtension
         let tmp = url.deletingLastPathComponent().appendingPathComponent(
-            ".\(url.lastPathComponent).liner-\(UUID().uuidString).tmp" +
+            // Not the file's name: with it, a long name went past 255 characters (#37).
+            ".liner-\(UUID().uuidString).tmp" +
                 (ext.isEmpty ? "" : ".\(ext)")
         )
 
@@ -43,6 +46,9 @@ public enum TagWriter {
         do {
             guard let file = TagFile.open(path: tmp.path) else { throw WriteError.openFailed(path) }
             mutate(file)
+            guard file.rejectedKeys.isEmpty else {
+                throw WriteError.fieldsNotSupported(path: path, keys: file.rejectedKeys)
+            }
             guard file.save(id3: id3) else { throw WriteError.saveFailed(path) }
         }
 
