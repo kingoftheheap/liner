@@ -90,16 +90,18 @@ C3. Click **Add**.
 
 | Step | Result (PASS / FAIL / BLOCKED (input)) | What was seen |
 |---|---|---|
-| S1–S3 setup | | |
-| A1 note while typing | | |
-| A2 field added and focused | | |
-| B1 "already" note while typing | | |
-| B2 one field, focused | | |
-| B3 Title note while typing | | |
-| B4 Title: scroll, focus | | |
-| C1 Comment hidden | | |
-| C2 "Shows … again" while typing | | |
-| C3 "Showed … again", focused | | |
+| S1–S3 setup | PASS | No "What do you tag?" sheet appeared. Opened the folder via File ▸ Open Folder… and ⇧⌘G, then selected `song.flac`. The Tag Panel was shown, with the Fields section ("Field name", **Add**) at the bottom after scrolling. Starting state: no `My=Key` field was present (run 1's cleanup removed it), so nothing needed removing. |
+| A1 note while typing | PASS | Typed `MY=KEY`: the note read `Adds “My=Key”: field names ignore case.` |
+| A2 field added and focused | PASS | After Add, a field labelled `My=Key` appeared below Copyright with the blue focus ring in its box. The Field name box was empty, with no note. |
+| B1 "already" note while typing | PASS | Typed `my=key`: before clicking Add, the note read `“My=Key” is already in this panel.` |
+| B2 one field, focused | PASS | After Add, the note still read `“My=Key” is already in this panel.`, there was one `My=Key` field, and the cursor was in its box. |
+| B3 Title note while typing | PASS | Typed `title`: the note read `“Title” is already in this panel.` |
+| B4 Title: scroll, focus | PASS | After Add, the panel scrolled to the top and the cursor was in the Title box, with `Liner Sample` selected. |
+| C1 Comment hidden | PASS | Right-click Comment ▸ **Hide Field**: the Comment row disappeared. |
+| C2 "Shows … again" while typing | PASS | Typed `comment`: the note read `Shows “Comment” again.` |
+| C3 "Showed … again", focused | PASS | After Add, the note read `Showed “Comment” again.`, and Comment was back between Composer and Copyright with the cursor in its box. |
+
+Run 2 by Claude with computer use on 2026-12-13, about 20:49–20:51, against the rebuilt debug Liner. There were no input problems and nothing was BLOCKED. Cleanup: removed `My=Key` (right-click ▸ Remove Field), then Liner ▸ Quit Liner, with no unsaved-changes prompt. Nothing was saved to `song.flac`.
 
 ### Run 1 (before the wording change)
 
