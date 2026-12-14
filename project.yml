@@ -22,7 +22,13 @@ targets:
   Liner:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      # The licence texts ship inside the app (GPL-3.0; TagLib's LGPL notice).
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD-PARTY-NOTICES.txt
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:

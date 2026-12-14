@@ -101,3 +101,15 @@ A single logic test: `make test ARGS=` or
 `Packages/Core` holds the logic (portable `MetaCore`, the `TagKitC`→`TagKit` engine,
 and `TagSources`); `App` holds the SwiftUI/AppKit shell; `scripts` drives the build;
 `Vendor` and `Liner.xcodeproj` are generated. Full map in build framework §2.
+
+## License
+
+Liner is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License version 3, as published by the Free Software Foundation. It
+is distributed without any warranty. See [LICENSE](LICENSE).
+
+Copyright (C) 2026 kingoftheheap.
+
+Liner includes TagLib (GNU LGPL 2.1) and UTF8-CPP (Boost Software License 1.0); see
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Both files are also inside the app
+(`Liner.app/Contents/Resources`) and on the disk image.

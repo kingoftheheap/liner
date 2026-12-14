@@ -22,6 +22,9 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/Liner.app"
 ln -s /Applications "$STAGE/Applications"
+# The licence texts sit next to the app in the disk image too.
+cp "$ROOT/LICENSE" "$STAGE/LICENSE.txt"
+cp "$ROOT/THIRD-PARTY-NOTICES.txt" "$STAGE/THIRD-PARTY-NOTICES.txt"
 
 mkdir -p "$(dirname "$DMG")"
 rm -f "$DMG"
