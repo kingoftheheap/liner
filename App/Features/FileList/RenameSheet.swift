@@ -67,7 +67,7 @@ struct RenameSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if anyTooLong {
                         Label(
-                            "Some names are longer than macOS allows (255 bytes). Those files won’t be renamed.",
+                            "Some names are longer than macOS allows (255 characters). Those files won’t be renamed.",
                             systemImage: "exclamationmark.triangle"
                         )
                         if suggestions.isEmpty {
