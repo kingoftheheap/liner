@@ -1,7 +1,9 @@
 # Liner
 
-A native macOS tag editor (Mp3tag-style) for Apple Silicon. Edits metadata across
-MP3, MP4/M4A, FLAC, OGG/OPUS, APE, WAV/AIFF and more through one unified interface.
+[![CI](https://github.com/kingoftheheap/liner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kingoftheheap/liner/actions/workflows/ci.yml)
+
+A native macOS tag editor (Mp3tag-style) for Apple Silicon. Edits tags and cover art in
+16 formats, including MP3, M4A/M4B, FLAC, OGG/Opus, WAV and AIFF, through one interface.
 
 - **Requirements:** [`liner-requirements.md`](liner-requirements.md) (every feature carries a traceable ID)
 - **Build framework & roadmap:** [`liner-build-framework.md`](liner-build-framework.md)
@@ -71,6 +73,33 @@ Open work is tracked in GitHub issues.
 
 Regenerate test fixtures with `./scripts/make-fixtures.sh` (needs ffmpeg).
 
+## How Liner is built and checked
+
+Liner is written with the help of AI. The author decides what is built, reviews each pull
+request, and merges it; Claude Code (Anthropic's coding tool) writes much of the code and
+the tests. Commits it worked on say `Co-Authored-By: Claude`, and its instructions are in
+[`CLAUDE.md`](CLAUDE.md). Everything below is public, so you can check the work yourself.
+
+- **Automated tests:** more than 600 test cases in `Packages/Core/Tests` (pattern engine,
+  editing, tag reading and writing in every format, online sources) and `AppTests` (the
+  whole app, from loading files to the bytes saved on disk). Test audio files for all 16
+  formats are in `Fixtures/`, made by `scripts/make-fixtures.sh`.
+- **CI:** every pull request and every merge to `main` runs the full test suite on a Mac
+  runner; the logs are on the [Actions](https://github.com/kingoftheheap/liner/actions)
+  tab, failures included. Release disk images are built there, not on a personal machine.
+- **Hand checks:** what tests can't see (how the interface looks and responds) is checked
+  step by step, by the author or by Claude using the Mac's screen. The steps and their
+  PASS/FAIL results are kept in `docs/`, including runs that failed.
+- **Traceable requirements:** every feature has an ID in
+  [`liner-requirements.md`](liner-requirements.md) (EDIT-02, REN-04, ...), and commits
+  name the IDs they implement.
+- **Review for bugs and security:** problems found are filed as
+  [GitHub issues](https://github.com/kingoftheheap/liner/issues?q=is%3Aissue) and fixed
+  with tests, in public pull requests.
+
+To run the tests yourself on an Apple Silicon Mac with macOS 15 and Xcode: install the
+prerequisites below, then run `make bootstrap` once and `make test-all`.
+
 ## Scope locks
 
 Apple Silicon only (arm64), macOS 15+ minimum, unsigned / ad-hoc signing (no
@@ -87,7 +116,9 @@ notarization, no App Sandbox). These are decided — see requirements §2.
 |---------|------|
 | `make bootstrap` | Build & vendor TagLib into `Vendor/` (run once / on version bump) |
 | `make build` | Regenerate the Xcode project and build the app |
-| `make test` | Run the portable `MetaCore` logic tests |
+| `make test` | Run the package tests: logic (`MetaCore`), tag engine (`TagKit`) and tag sources |
+| `make test-app` | Run the app tests (the whole app, end to end) |
+| `make test-all` | Run both; `make test-all-clean` first discards Xcode's cached build |
 | `make run` | Build and launch the app |
 | `make package` | Build a Release app and package `dist/Liner.dmg` |
 | `make fmt` | Format all Swift sources |
