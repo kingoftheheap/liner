@@ -21,7 +21,9 @@ allow it once. Liner needs macOS 15, where Control-click ▸ Open no longer gets
 block; System Settings (or the Terminal command below) is the way through.
 
 Advanced: instead of steps 2–4 you can remove the download flag in Terminal with
-`xattr -dr com.apple.quarantine /Applications/Liner.app`.
+`xattr -dr com.apple.quarantine /Applications/Liner.app`. If macOS still won't open
+Liner, or says it is damaged, clear all of its extended attributes instead:
+`xattr -cr /Applications/Liner.app`.
 
 To build the `.dmg` yourself: `make bootstrap` once, then `make package` (writes `dist/Liner.dmg`).
 
