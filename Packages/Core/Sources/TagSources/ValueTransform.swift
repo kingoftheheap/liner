@@ -94,7 +94,9 @@ public enum ValueTransform: Codable, Sendable, Equatable {
         case let .regexExtract(pattern, _): "Regex Extract /\(pattern)/"
         case let .split(separator, index): "Split \"\(separator)\" [\(index)]"
         case let .join(separator): "Join \"\(separator)\""
-        case let .slice(offset, count): "Slice \(offset)\(count.map { "..<\(offset + $0)" } ?? "...")"
+        case let .slice(offset, count):
+            // Overflow-safe: a hand-edited definition can hold any Int (#42).
+            "Slice \(offset)\(count.map { "..<\(offset.addingReportingOverflow($0).partialValue)" } ?? "...")"
         case let .padLeft(width, _): "Pad Left to \(width)"
         case .integer: "Extract Integer"
         case let .date(output): "Date (\(output))"
@@ -157,12 +159,17 @@ public enum ValueTransform: Codable, Sendable, Equatable {
             guard offset >= 0, offset <= string.count else { return string }
             let start = string.index(string.startIndex, offsetBy: offset)
             guard let count else { return String(string[start...]) }
-            guard count >= 0, offset + count <= string.count else { return string }
+            // `count <= remaining`, not `offset + count <= string.count`: the sum traps on
+            // overflow for a huge count (#42).
+            guard count >= 0, count <= string.count - offset else { return string }
             let end = string.index(start, offsetBy: count)
             return String(string[start ..< end])
 
         case let .padLeft(width, character):
-            guard let padCharacter = character.first, string.count < width else { return string }
+            // A pad is for numbers like track 7 → 007; a huge width would build a string that
+            // size and run out of memory (#42).
+            guard let padCharacter = character.first, string.count < width, width <= 1000
+            else { return string }
             return String(repeating: String(padCharacter), count: width - string.count) + string
 
         case .integer:
@@ -249,7 +256,9 @@ public enum ValueTransform: Codable, Sendable, Equatable {
         var index = string.startIndex
         while index < string.endIndex {
             let character = string[index]
-            if character == "&", let semicolon = string[index...].firstIndex(of: ";"),
+            // Look for the ";" only within an entity's length (the longest, "&#x10FFFF;", is
+            // 10): searching to the end for every "&" took quadratic time (#41).
+            if character == "&", let semicolon = string[index...].prefix(12).firstIndex(of: ";"),
                let decoded = decodedEntity(string[string.index(after: index) ..< semicolon])
             {
                 result.append(decoded)

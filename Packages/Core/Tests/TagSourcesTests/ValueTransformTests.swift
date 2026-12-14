@@ -289,3 +289,35 @@ import Testing
     let result = ValueTransform.apply(transforms, to: "Artist - the album title ")
     #expect(result == "The Album Title")
 }
+
+/// #42: numbers a hand-edited definition can hold don't crash the app or exhaust memory.
+@Test func extremeNumbersInTransformsAreHandled() {
+    #expect(ValueTransform
+        .apply([.slice(offset: 1, count: Int.max)], to: "Radiohead") == "Radiohead")
+    #expect(ValueTransform
+        .apply([.slice(offset: Int.max, count: 1)], to: "Radiohead") == "Radiohead")
+    #expect(ValueTransform.apply([.slice(offset: 1, count: 3)], to: "Radiohead") == "adi")
+    #expect(!ValueTransform.slice(offset: 1, count: Int.max).label.isEmpty)
+    #expect(ValueTransform.apply([.padLeft(width: Int.max, character: "0")], to: "7") == "7")
+    #expect(ValueTransform.apply([.padLeft(width: 3, character: "0")], to: "7") == "007")
+    #expect(ValueTransform.apply([.regexExtract(pattern: "(a)", group: -1)], to: "abc") == "abc")
+    #expect(ValueTransform.apply([.regexExtract(pattern: "(a)", group: 5)], to: "abc") == "abc")
+    #expect(ValueTransform.apply([.regexExtract(pattern: "(a)(b)", group: 2)], to: "abc") == "b")
+}
+
+/// #41: decoding stays linear on a value full of "&" with no ";" (11.5 s on 40k before),
+/// and entities still decode.
+@Test func htmlEntityDecodingIsLinear() {
+    let hostile = String(repeating: "&", count: 40000)
+    let clock = ContinuousClock()
+    var result = ""
+    let elapsed = clock
+        .measure { result = ValueTransform.apply([.decodeHTMLEntities], to: hostile) }
+    #expect(result == hostile)
+    #expect(elapsed < .milliseconds(500))
+    #expect(ValueTransform.apply(
+        [.decodeHTMLEntities],
+        to: "Rock &amp; Roll &#x1F3B8; &#233;t&eacute;"
+    )
+        == "Rock & Roll 🎸 ét&eacute;")
+}
