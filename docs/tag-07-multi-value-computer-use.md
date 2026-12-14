@@ -21,7 +21,7 @@ echo "Test folder: $(git rev-parse --show-toplevel)/ManualTest/multi-value"
 ```
 Note the printed path; S4 types it.
 
-S2. Confirm the starting state. Each file should list one ARTIST line:
+S2. Confirm the starting state. Each file should list one line, `artist=Test Artist`. The field name may be in any letter case, here and in A5:
 ```sh
 for n in a b c; do echo "$n:"; strings ManualTest/multi-value/$n.flac | grep -i '^artist='; done
 ```
@@ -62,7 +62,7 @@ A5. On-disk check (shell). Each file should now list two ARTIST lines:
 for n in a b c; do echo "$n:"; strings ManualTest/multi-value/$n.flac | grep -i '^artist='; done
 ```
 **Expect:**
-- a.flac and c.flac: `ARTIST=Alice` and `ARTIST=Bob` on separate lines.
+- a.flac and c.flac: `ARTIST=Alice` and `ARTIST=Bob` on separate lines (any letter case in `ARTIST`).
 - b.flac: `ARTIST=Alice` and `ARTIST=Carol` on separate lines.
 - No line contains a backslash. One line holding both names means the values were not split, which is a FAIL.
 
