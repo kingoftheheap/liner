@@ -4,6 +4,7 @@
 /// pure value-type logic with no Apple-framework dependency, so it is the largest
 /// unit-testable surface in the project.
 public enum MetaCore {
-    /// Library version marker; bumped as the engine grows.
-    public static let version = "0.0.1-m0"
+    /// Liner's version, sent in the online sources' `User-Agent`. Keep it equal to the
+    /// app's version (`CFBundleShortVersionString`); an app test checks this.
+    public static let version = "1.0"
 }

@@ -3637,3 +3637,10 @@ func restoreListsBackupsFromBeforeARename(pattern: String) async throws {
     #expect(await model.saveChanges())
     #expect(TagStore.read(url: url)?.tags.first(TagKey.title) == raw + " (edit)")
 }
+
+/// The version online sources see in the `User-Agent` is the app's own version.
+@Test func userAgentVersionMatchesTheApp() {
+    let appVersion = Bundle.main
+        .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    #expect(appVersion == MetaCore.version)
+}
