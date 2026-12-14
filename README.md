@@ -25,6 +25,26 @@ Advanced: instead of steps 2–4 you can remove the download flag in Terminal wi
 Liner, or says it is damaged, clear all of its extended attributes instead:
 `xattr -cr /Applications/Liner.app`.
 
+What these commands do: macOS keeps small labels next to a file, separate from its
+contents, called extended attributes. When you download a file, macOS labels it as coming
+from the internet ("quarantine"), and that label is what makes macOS stop the app and ask.
+- `xattr -dr com.apple.quarantine /Applications/Liner.app` removes that one label from
+  Liner and the files inside it.
+- `xattr -cr /Applications/Liner.app` removes all such labels from Liner and the files
+  inside it that macOS lets you remove: also, for example, the record of the web address
+  it was downloaded from, and any Finder color tags you gave it. (macOS keeps one it
+  protects, `com.apple.provenance`.)
+
+Either command:
+- changes only Liner, not your Mac's security settings or any other app;
+- doesn't change Liner's program code, settings or your music files (every file in the
+  app stays byte-for-byte the same, and its signature still checks out);
+- has the same result as **Open Anyway** in System Settings: macOS stops asking about
+  Liner.
+
+Like Open Anyway, it tells macOS to trust Liner without checking it, so use it only on a
+copy you downloaded from this project's GitHub Releases page.
+
 To build the `.dmg` yourself: `make bootstrap` once, then `make package` (writes `dist/Liner.dmg`).
 
 ## Status
