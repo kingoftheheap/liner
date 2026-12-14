@@ -72,23 +72,25 @@ public enum RenamePlanner {
         return width
     }
 
-    /// The most bytes macOS allows in one file or folder name (`NAME_MAX`).
-    public static let maxNameBytes = 255
+    /// The longest file or folder name macOS allows, in UTF-16 units.
+    public static let maxNameLength = 255
 
-    /// A name's length as the file system counts it: UTF-8 bytes of the decomposed form,
-    /// which HFS+ stores and which is never shorter than what APFS stores.
-    static func nameBytes(_ name: some StringProtocol) -> Int {
-        String(name).decomposedStringWithCanonicalMapping.utf8.count
+    /// A name's length as the file system counts it: UTF-16 units of the decomposed form.
+    /// APFS and HFS+ both allow 255 units, not 255 bytes: 255 "あ" (765 bytes) fit, while
+    /// 128 emoji or 128 decomposed "é" (256 units) don't (measured, #38). Names reach the
+    /// file system decomposed, so that form is the one counted.
+    static func nameLength(_ name: some StringProtocol) -> Int {
+        String(name).decomposedStringWithCanonicalMapping.utf16.count
     }
 
-    /// `name` cut at a whole character to fit `budget` bytes, without a trailing space or
+    /// `name` cut at a whole character to fit `budget` units, without a trailing space or
     /// separator; unchanged when it already fits.
-    static func truncated(_ name: String, toBytes budget: Int) -> String {
-        guard nameBytes(name) > budget else { return name }
+    static func truncated(_ name: String, toLength budget: Int) -> String {
+        guard nameLength(name) > budget else { return name }
         var out = ""
         var used = 0
         for char in name {
-            let size = nameBytes(String(char))
+            let size = nameLength(String(char))
             if used + size > budget {
                 break
             }
@@ -117,20 +119,20 @@ public enum RenamePlanner {
             }
     }
 
-    /// `relative` with each component fitted to `maxNameBytes` (the last one together with
+    /// `relative` with each component fitted to `maxNameLength` (the last one together with
     /// `ext`), or, without `shorten`, the length of the longest component that is over.
     private static func fitted(_ relative: String, ext: String,
                                shorten: Bool) -> (path: String, overBy: Int?)
     {
-        let extBytes = ext.isEmpty ? 0 : nameBytes(ext) + 1
+        let extLength = ext.isEmpty ? 0 : nameLength(ext) + 1
         var parts = relative.split(separator: "/").map(String.init)
         var longest: Int?
         for index in parts.indices {
-            let extra = index == parts.count - 1 ? extBytes : 0
-            let size = nameBytes(parts[index]) + extra
-            guard size > maxNameBytes else { continue }
+            let extra = index == parts.count - 1 ? extLength : 0
+            let size = nameLength(parts[index]) + extra
+            guard size > maxNameLength else { continue }
             if shorten {
-                parts[index] = truncated(parts[index], toBytes: maxNameBytes - extra)
+                parts[index] = truncated(parts[index], toLength: maxNameLength - extra)
             } else {
                 longest = max(longest ?? 0, size)
             }
@@ -192,7 +194,7 @@ public enum RenamePlanner {
             if !ext.isEmpty {
                 destination = destination.appendingPathExtension(ext)
             }
-            let problem = tooLong.map { "name too long (\($0) of \(maxNameBytes) bytes)" }
+            let problem = tooLong.map { "name too long (\($0) of \(maxNameLength) characters)" }
                 ?? folderClash(destination, under: directory, fm: fm).map {
                     "a file named “\($0)” already exists where the folder would go"
                 }
@@ -344,12 +346,12 @@ public enum RenamePlanner {
         let dir = desired.deletingLastPathComponent()
         let stem = ext.isEmpty ? desired.lastPathComponent : desired.deletingPathExtension()
             .lastPathComponent
-        let extBytes = ext.isEmpty ? 0 : nameBytes(ext) + 1
+        let extLength = ext.isEmpty ? 0 : nameLength(ext) + 1
         var n = 1
         while true {
             // A name at the length limit gives up characters so the suffix still fits.
             let suffix = " (\(n))"
-            let base = truncated(stem, toBytes: maxNameBytes - extBytes - nameBytes(suffix))
+            let base = truncated(stem, toLength: maxNameLength - extLength - nameLength(suffix))
             var candidate = dir.appendingPathComponent(base + suffix)
             if !ext.isEmpty {
                 candidate = candidate.appendingPathExtension(ext)
