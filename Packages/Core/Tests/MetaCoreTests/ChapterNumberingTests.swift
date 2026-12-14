@@ -65,3 +65,30 @@ private func track(_ name: String, title: String? = nil) -> LoadedTrack {
     let plan = TrackNumberPlanner.plan(tracks, options: .init(start: 0))
     #expect(plan.map(\.number) == [0, 1])
 }
+
+/// #40: front- and back-matter words count only as whole words, and a title that names
+/// its chapter is that chapter.
+@Test func matterWordsMatchWholeWordsOnly() {
+    #expect(ChapterParser.detect(in: "Chapter 2 - Introducing the Crew")?.kind == .numbered(2))
+    #expect(ChapterParser.detect(in: "Introvert") == nil)
+    #expect(ChapterParser.detect(in: "Unacknowledged Debts") == nil)
+    #expect(ChapterParser.detect(in: "Discredits") == nil)
+    #expect(ChapterParser.detect(in: "Chapter 9 - The Credits Roll")?.kind == .numbered(9))
+    // Still detected: separators, digits and underscores end a word.
+    #expect(ChapterParser.detect(in: "00_Intro")?.kind == .frontMatter)
+    #expect(ChapterParser.detect(in: "Intro2")?.kind == .frontMatter)
+    #expect(ChapterParser.detect(in: "99-credits")?.kind == .backMatter)
+    #expect(ChapterParser.detect(in: "Acknowledgements")?.label == "Acknowledgments")
+    #expect(ChapterParser.detect(in: "About  the Author")?.kind == .backMatter)
+    // Only "chapter" outranks the words: a part named Epilogue is still back matter.
+    #expect(ChapterParser.detect(in: "Part 3 - Epilogue")?.kind == .backMatter)
+}
+
+@Test func introducingTitleNoLongerReordersAsIntro() {
+    let titles = [
+        "Chapter 1 - Arrival",
+        "Chapter 2 - Introducing the Crew",
+        "Chapter 3 - Departure",
+    ]
+    #expect(titles.map { ChapterParser.detect(in: $0)?.sortKey.1 } == [1, 2, 3])
+}

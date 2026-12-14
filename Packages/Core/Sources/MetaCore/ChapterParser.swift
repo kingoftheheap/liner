@@ -27,12 +27,25 @@ public struct ChapterMarker: Sendable, Equatable {
 /// Detects chapter / front-matter / back-matter markers in free text (a filename
 /// stem or a title tag). Deterministic and pure — no audio.
 public enum ChapterParser {
-    private static let frontMatter = [
-        "introduction", "intro", "prologue", "preface", "foreword", "dedication",
+    /// Whole words only (#40): "Introducing" or "Introvert" isn't an intro. A word ends
+    /// at anything but a letter, so "00_Intro" and "Intro2" still count. Each entry is a
+    /// regex body and the label shown.
+    private static let frontMatter: [(pattern: String, label: String)] = [
+        ("introduction", "Introduction"), ("intro", "Intro"), ("prologue", "Prologue"),
+        ("preface", "Preface"), ("foreword", "Foreword"), ("dedication", "Dedication"),
     ]
-    private static let backMatter = [
-        "epilogue", "afterword", "about the author", "credits", "acknowledg" /* -ments/-ements */,
+    private static let backMatter: [(pattern: String, label: String)] = [
+        ("epilogue", "Epilogue"), ("afterword", "Afterword"),
+        (#"about\s+the\s+author"#, "About The Author"), ("credits", "Credits"),
+        ("acknowledge?ments?", "Acknowledgments"),
     ]
+
+    private static func containsWord(_ pattern: String, in lower: String) -> Bool {
+        lower
+            .range(of: #"(?<!\p{L})(?:"# + pattern + #")(?!\p{L})"#, options: .regularExpression) !=
+            nil
+    }
+
     private static let numberKeywords = ["chapter", "part", "section", "book", "track", "disc"]
     private static let numberWords: [String: Int] = [
         "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
@@ -44,11 +57,19 @@ public enum ChapterParser {
     public static func detect(in text: String) -> ChapterMarker? {
         let lower = text.lowercased()
 
-        for keyword in frontMatter where lower.contains(keyword) {
-            return ChapterMarker(kind: .frontMatter, label: keyword.capitalized)
+        // A title that names its chapter is that chapter, even when its words include
+        // "Introduction" or "Credits" (#40). Only "chapter": "Part 3 - Epilogue" is still
+        // back matter.
+        if let n = firstNumber(after: "chapter", in: lower, digits: true)
+            ?? firstNumber(after: "chapter", in: lower, digits: false)
+        {
+            return ChapterMarker(kind: .numbered(n), label: "Chapter \(n)")
         }
-        for keyword in backMatter where lower.contains(keyword) {
-            return ChapterMarker(kind: .backMatter, label: keyword.capitalized)
+        for word in frontMatter where containsWord(word.pattern, in: lower) {
+            return ChapterMarker(kind: .frontMatter, label: word.label)
+        }
+        for word in backMatter where containsWord(word.pattern, in: lower) {
+            return ChapterMarker(kind: .backMatter, label: word.label)
         }
 
         for keyword in numberKeywords {
