@@ -73,8 +73,10 @@ Quit Liner with **Liner ▸ Quit Liner**. If it asks about unsaved changes, clic
 
 | Step | Result (PASS / FAIL / BLOCKED (input)) | What was seen |
 |---|---|---|
-| S1–S2 setup | | |
-| A2 preview, no "too long" | | |
-| A3 renamed on disk | | |
-| B2 preview on one line | | |
-| B3 renamed on disk | | |
+| S1–S2 setup | PASS | No "What do you tag?" sheet appeared. File ▸ Open Folder…, ⇧⌘G, the path, then Open: the list showed `control-chars.flac` and `japanese.flac`. |
+| A2 preview, no "too long" | PASS | `japanese.flac` selected, File ▸ Rename Files…, pattern `%title%`. The preview's new name was `ああああ…ああああ.flac` (shortened with an ellipsis in the middle by the display). There was no "too long" note, no "longer than macOS allows" message, and the button read **Rename 1 File**, enabled. Note: no **Shorten long names** switch was visible in the sheet, so I couldn't confirm it was off; it may only appear when a name is too long. |
+| A3 renamed on disk | PASS | "Renamed 1 file.", no error. Shell: `255 あああ .flac` (also 755 bytes in UTF-8, in NFC form) and `18 con .flac` for control-chars.flac. |
+| B2 preview on one line | PASS | `control-chars.flac` selected, File ▸ Rename Files…, pattern `%title%`. The preview read `Line one Line two Tab3pm.flac` on one line, with nothing reversed. |
+| B3 renamed on disk | PASS | "Renamed 1 file.", no error. Shell: `'Line one Line two Tab3pm.flac'`, with no `\n`, `\t` or U+202E. |
+
+Run by Claude with computer use on 2026-12-13, about 20:18–20:19. There were no input problems and nothing was BLOCKED. Side note (outside this check): the Title *tag* of control-chars still holds the line break, tab and U+202E. The Tag Panel's Title box shows only "Line one", and the list's Title column shows two lines with "Line two Tabmp3" visually reversed by the override. That's expected for #43, which only cleans file names. Cleanup: Liner ▸ Quit Liner, with no prompt. On disk the test files are now named `ああ…あ.flac` (250 × あ) and `Line one Line two Tab3pm.flac`.
