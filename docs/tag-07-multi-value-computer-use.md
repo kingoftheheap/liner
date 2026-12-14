@@ -95,10 +95,12 @@ pkill -x Liner
 
 | Step | Result (PASS / FAIL / BLOCKED (input)) | What was seen |
 |---|---|---|
-| S1–S5 setup | | |
-| A1–A4 | | |
-| A5 on disk | | |
-| B1 | | |
-| B2 | | |
-| B3 | | |
-| C1 | | |
+| S1–S5 setup | PASS | S1 and S3 were already done before the run: the test files were dated 19:48, and a fresh debug Liner was running from the dev path (pid 93750). I didn't run them myself; Claude's shell can't run `git switch` or `make run`. S2 printed one `artist=Test Artist` for each of a, b and c. S4: File ▸ Open Folder…, ⇧⌘G, the path, then Open, and the list showed `a.flac`, `b.flac`, `c.flac`. S5: the Tag Panel was already shown with an Artist box, and the Artist column was already shown, so no View changes were needed. No "What do you tag?" sheet appeared. |
+| A1–A4 | PASS | A1: a.flac and c.flac highlighted, b.flac not. A2: the box showed `Alice\\Bob` with two backslashes on the first try (10 characters typed). A3: `Alice\\Carol` with two backslashes on the first try. Before saving, all three rows had the • unsaved mark. A4: File ▸ Save showed "Saved 3 files." with no error and no • marks. Artist column: a and c `Alice\\Bob`, b `Alice\\Carol`. |
+| A5 on disk | PASS | a: `ARTIST=Alice` / `ARTIST=Bob`. b: `ARTIST=Alice` / `ARTIST=Carol`. c: `ARTIST=Alice` / `ARTIST=Bob`. Each value is on its own line, with no backslash. |
+| B1 | PASS | All three selected (click a, ⇧-click c): the Artist box was empty, with grey "Multiple values". |
+| B2 | PASS | a and c selected (click a, ⌘-click c): the Artist box showed `Alice\\Bob` in normal text. |
+| B3 | PASS | Clicked in Artist and pressed Return without typing: no • mark on any row, and the status bar stayed "3 files — 2 selected". |
+| C1 | PASS | Help ▸ Liner Help ▸ Edit tags: "…they are shown separated by `\\` (two backslashes), and typing `\\` between names saves them as separate values." Both backslashes were shown, in what looked like a code font. I closed it with the red button (C2). |
+
+Run by Claude with computer use on 2026-12-13, about 19:51–19:53. There were no input problems: no step needed retyping, and nothing was BLOCKED. Cleanup: I quit Liner from Liner ▸ Quit Liner instead of `pkill`. The test files in `ManualTest/multi-value` were left as saved: a and c Artist Alice + Bob, b Artist Alice + Carol.

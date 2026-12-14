@@ -10,7 +10,7 @@ Build: `make run` on branch `tag-07-multi-value`. Test files: `ManualTest/multi-
 5. Press ⌘S.
 6. **Expect:** it saves with no error. The Artist column shows `Alice\\Bob`, `Alice\\Carol` and `Alice\\Bob`.
 
-Result:
+Result: PASS (2026-12-13, computer use; see `tag-07-multi-value-computer-use.md`). On disk: two separate ARTIST entries per file, confirmed by Claude with `strings`.
 
 ## B. Lists that differ show as "Multiple values"
 1. Select all three files (⌘A in the file list).
@@ -18,12 +18,11 @@ Result:
 3. Select only `a.flac` and `c.flac`.
 4. **Expect:** Artist shows `Alice\\Bob`.
 
-Result:
+Result: PASS (2026-12-13, computer use). Also checked: an unchanged recommit leaves no unsaved mark.
 
 ## C. Help explains it
 1. Open Help ▸ Liner Help.
 2. **Expect:** under "Edit tags", the text says values are separated by `\\` (two backslashes), both shown.
 
-Result:
+Result: PASS (2026-12-13, computer use). Both backslashes shown in a code font.
 
-After A, tell Claude: it checks with ffprobe that `a.flac` holds two separate ARTIST values.
