@@ -71,9 +71,10 @@ public struct LoadedTrack: Sendable, Identifiable, Equatable {
         url.lastPathComponent
     }
 
-    /// A field's values as one editable string, separated by `MultiValue.separator`.
+    /// A field's values as one editable string, separated by `MultiValue.separator`, with
+    /// line breaks and other invisible characters shown as symbols (`VisibleText`, #52).
     public func display(_ key: String) -> String {
-        MultiValue.join(tags.all(key))
+        VisibleText.shown(MultiValue.join(tags.all(key)))
     }
 }
 
