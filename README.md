@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/kingoftheheap/liner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kingoftheheap/liner/actions/workflows/ci.yml)
 
-A native macOS tag editor (Mp3tag-style) for Apple Silicon. Edits metadata across
-MP3, MP4/M4A, FLAC, OGG/OPUS, APE, WAV/AIFF and more through one unified interface.
+A native macOS tag editor (Mp3tag-style) for Apple Silicon. Edits tags and cover art in
+16 formats, including MP3, M4A/M4B, FLAC, OGG/Opus, WAV and AIFF, through one interface.
 
 - **Requirements:** [`liner-requirements.md`](liner-requirements.md) (every feature carries a traceable ID)
 - **Build framework & roadmap:** [`liner-build-framework.md`](liner-build-framework.md)
