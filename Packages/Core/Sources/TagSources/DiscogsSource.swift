@@ -66,7 +66,7 @@ public struct DiscogsSource: TagSource {
         // privilege), and the CDN URL can go stale — treat a 404 there as "no
         // cover" rather than an error, matching MusicBrainzSource's behavior.
         do {
-            return try await send(imageURL, authenticated: false)
+            return try await send(imageURL, authenticated: false, maxBytes: ResponseLimit.cover)
         } catch SourceError.http(404) {
             return nil
         }
@@ -76,12 +76,15 @@ public struct DiscogsSource: TagSource {
     /// `User-Agent` and (if available and `authenticated`) a token
     /// `Authorization` header, then translate the response status into
     /// `SourceError` or return the body.
-    private func send(_ url: URL, authenticated: Bool = true) async throws -> Data {
+    private func send(
+        _ url: URL, authenticated: Bool = true, maxBytes: Int = ResponseLimit.data
+    ) async throws -> Data {
         let secret = authenticated ? token() : nil
         let (data, response) = try await client.get(
             url,
             headers: secret.map { [("Authorization", "Discogs token=\($0)")] } ?? [],
-            limiter: rateLimiter
+            limiter: rateLimiter,
+            maxBytes: maxBytes
         )
         try SourceError.check(response)
         return data

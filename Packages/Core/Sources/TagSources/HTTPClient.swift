@@ -7,12 +7,40 @@ public protocol HTTPClient: Sendable {
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
+/// The most a source may download in one response (#44). Larger than any real response or
+/// cover, so a broken or hostile server can't make Liner decode a huge body or embed a huge
+/// picture in every selected file. A response over the limit throws `SourceError.decode`;
+/// a cover is fetched with `cover`, and the Get Tags sheet then goes on without it.
+public enum ResponseLimit {
+    /// JSON: a MusicBrainz release with hundreds of tracks is well under 1 MB.
+    public static let data = 10 * 1024 * 1024
+    /// Images: the same limit as a Saved Edit's Import Cover (`CoverImport.maxBytes`).
+    public static let cover = 20 * 1024 * 1024
+
+    /// Throws `SourceError.decode` when the advertised `Content-Length` or the bytes read
+    /// exceed `maxBytes`. This runs after the body is read: aborting mid-transfer would need
+    /// streaming in `HTTPClient`, so a server can still make Liner hold one large body
+    /// briefly, but it is never decoded or written to files.
+    public static func check(_ response: HTTPURLResponse, data: Data, maxBytes: Int) throws {
+        if let lengthHeader = response.value(forHTTPHeaderField: "Content-Length"),
+           let declaredLength = Int(lengthHeader), declaredLength > maxBytes
+        {
+            throw SourceError.decode
+        }
+        guard data.count <= maxBytes else {
+            throw SourceError.decode
+        }
+    }
+}
+
 extension HTTPClient {
     /// The GET every source sends: wait on `limiter` (if any), tag the request with Liner's
     /// `User-Agent`, then set `headers` in order (a later header replaces an earlier one of
-    /// the same name). Returns the raw response so each source applies its own status rules.
+    /// the same name). Returns the raw response so each source applies its own status rules;
+    /// a body over `maxBytes` throws instead (#44).
     public func get(
-        _ url: URL, headers: [(name: String, value: String)] = [], limiter: RateLimiter?
+        _ url: URL, headers: [(name: String, value: String)] = [], limiter: RateLimiter?,
+        maxBytes: Int = ResponseLimit.data
     ) async throws -> (Data, HTTPURLResponse) {
         try await limiter?.waitTurn()
         var request = URLRequest(url: url)
@@ -23,7 +51,9 @@ extension HTTPClient {
         for header in headers {
             request.setValue(header.value, forHTTPHeaderField: header.name)
         }
-        return try await fetch(request)
+        let (data, response) = try await fetch(request)
+        try ResponseLimit.check(response, data: data, maxBytes: maxBytes)
+        return (data, response)
     }
 }
 

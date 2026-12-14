@@ -409,12 +409,15 @@ public enum RenameExecutor {
 
         // Back up every original before anything moves; refuse links (NFR-06).
         var ready: [RenameProposal] = []
+        // Each source's backups, listed before anything moves, to move along with it.
+        var backupsOf: [URL: [URL]] = [:]
         for proposal in proposals where proposal.changes {
             do {
                 try FileSafety.assertNotSymlink(proposal.source)
                 if let backup {
                     try backup.backup(proposal.source)
                 }
+                backupsOf[proposal.source] = backup?.backups(for: proposal.source)
                 ready.append(proposal)
             } catch { fail(proposal, error) }
         }
@@ -454,6 +457,10 @@ public enum RenameExecutor {
                 )
                 try fm.moveItem(at: temp ?? proposal.source, to: proposal.destination)
                 result.moved[proposal.source.standardizedFileURL] = proposal.destination
+                // The file's backups follow it, so Restore still lists them (#45).
+                if let backup, let backups = backupsOf[proposal.source] {
+                    backup.moveBackups(backups, to: proposal.destination)
+                }
             } catch {
                 guard let temp else { fail(proposal, error); continue }
                 if (try? fm.moveItem(at: temp, to: proposal.source)) != nil {

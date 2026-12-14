@@ -258,7 +258,9 @@ enum CustomSourceTestRunner {
             (data, response) = try await client.get(
                 applied.url,
                 headers: CustomTagSource.requestHeaders(spec, auth: applied.header),
-                limiter: rateLimiter
+                limiter: rateLimiter,
+                // The size check below reports "too large" on its own, so `get` lets it through.
+                maxBytes: .max
             )
         } catch is CancellationError {
             return .failure(.cancelled)

@@ -59,7 +59,9 @@ public struct MusicBrainzSource: TagSource {
         guard let url = URL(string: "\(Self.coverArtBaseURL)/\(releaseID)/front") else {
             throw SourceError.decode
         }
-        let (data, response) = try await client.get(url, limiter: rateLimiter)
+        let (data, response) = try await client.get(
+            url, limiter: rateLimiter, maxBytes: ResponseLimit.cover
+        )
         if response.statusCode == 404 {
             return nil
         }
