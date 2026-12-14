@@ -50,6 +50,8 @@ Implementation notes that diverge from the framework's seed files (do not reintr
 
 **`MetaCore` is no longer container-testable in isolation.** Since `TagKitC` now `#include`s TagLib, `swift test` compiles the whole package and therefore requires `make bootstrap` to have run. Restoring the framework's "MetaCore tests run in a Linux container" goal (§0) would require splitting `MetaCore` into its own package with no TagLib target — deferred, not yet done.
 
+**Licence:** GPL-3.0 (`LICENSE`, copyright the pseudonym). TagLib is used under its LGPL 2.1 option (not MPL 1.1, which isn't GPL-compatible); its and utfcpp's notices are in `THIRD-PARTY-NOTICES.txt`, taken from TagLib's own `COPYING.LGPL` and utfcpp's `LICENSE`. Both files are bundled into the app (`project.yml` resources) and copied onto the .dmg (`scripts/package.sh`); keep the TagLib version line in the notices in step with `TAGLIB_TAG`.
+
 ## Hard scope locks — do not violate without explicit instruction
 
 These are decided. Do not add settings, availability checks, or code paths that contradict them:

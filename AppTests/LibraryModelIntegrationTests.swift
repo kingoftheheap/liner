@@ -3644,3 +3644,11 @@ func restoreListsBackupsFromBeforeARename(pattern: String) async throws {
         .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     #expect(appVersion == MetaCore.version)
 }
+
+/// The app carries its licence (GPL-3.0) and TagLib's LGPL notice.
+@Test func appBundlesItsLicenceTexts() throws {
+    let licence = try #require(Bundle.main.url(forResource: "LICENSE", withExtension: nil))
+    #expect(try String(contentsOf: licence, encoding: .utf8).contains("GNU GENERAL PUBLIC LICENSE"))
+    let notices = try #require(Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt"))
+    #expect(try String(contentsOf: notices, encoding: .utf8).contains("GNU LESSER GENERAL PUBLIC LICENSE"))
+}
