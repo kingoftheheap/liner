@@ -65,3 +65,49 @@ import Testing
     let outcome = regex?.firstMatch(in: String(repeating: "a", count: 20_000_000), group: 0)
     #expect(outcome == .timedOut)
 }
+
+/// #35: a single catastrophically backtracking match in `replace` is stopped at the
+/// deadline (it ran ~3 s before), and the same pattern then gives up at once.
+@Test func replaceStopsACatastrophicMatch() throws {
+    let regex = try #require(TimeLimitedRegex(pattern: "(a+)+$", deadline: .milliseconds(100)))
+    let input = String(repeating: "a", count: 30) + "b"
+    let clock = ContinuousClock()
+    var outcome: RegexOutcome<String>?
+    let first = clock.measure { outcome = regex.replace(in: input, template: "x") }
+    #expect(outcome == .timedOut)
+    #expect(first < .seconds(1))
+    #expect(regex.hasTimedOut)
+
+    let again = clock.measure { outcome = regex.replace(in: "aaa", template: "x") }
+    #expect(outcome == .timedOut)
+    #expect(again < .milliseconds(20))
+}
+
+/// #35: Find & Replace reports the timeout, and leaves the text as it was.
+@Test func replacerReportsATimeout() {
+    let replacer = TextTransform.Replacer(find: "(a+)+$", replace: "x", regex: true)
+    let input = String(repeating: "a", count: 30) + "b"
+    #expect(replacer.apply(input) == input)
+    #expect(replacer.timedOut)
+    #expect(!TextTransform.Replacer(find: "a", replace: "b", regex: true).timedOut)
+}
+
+/// #36: a filename-import pattern that would try every split of a long name stops at the
+/// deadline (6.8 s per file before) and reports it; later files return at once.
+@Test func filenameImportStopsASlowPattern() throws {
+    let pattern = FilenameImportPattern("%a% %b% %c% %d% %e% %f% %g% %h%.x")
+    let compiled = try #require(pattern.compiled())
+    let name = Array(repeating: "word", count: 40).joined(separator: " ")
+    let clock = ContinuousClock()
+    var parsed: [String: String] = [:]
+    let elapsed = clock.measure { parsed = compiled.parse(name) }
+    #expect(parsed.isEmpty)
+    #expect(elapsed < .seconds(1))
+    #expect(compiled.timedOut)
+    #expect(clock.measure { _ = compiled.parse(name) } < .milliseconds(20))
+
+    // A pattern that matches is unaffected.
+    #expect(FilenameImportPattern("%artist% - %title%").parse("Band - Song") == [
+        "ARTIST": "Band", "TITLE": "Song",
+    ])
+}

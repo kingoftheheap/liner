@@ -64,31 +64,31 @@ public struct FilenameImportPattern: Sendable, Equatable {
         fragments[lastToken] = "(.+)" // the final token matches greedily to the end
 
         let regexString = "^" + fragments.joined() + "$"
-        guard let regex = try? NSRegularExpression(
-            pattern: regexString,
-            options: [.caseInsensitive]
-        )
+        // Time-limited: several `(.+?)` against a long name that doesn't match try every
+        // split, which took seconds per file (#36).
+        guard let regex = TimeLimitedRegex(pattern: regexString, options: [.caseInsensitive])
         else { return nil }
         return Compiled(regex: regex, keys: keys)
     }
 
     /// A pattern whose regex has already been compiled, so `parse` just matches.
     public struct Compiled: Sendable {
-        let regex: NSRegularExpression
+        let regex: TimeLimitedRegex
         let keys: [String]
 
+        /// True once a parse ran out of time; later parses then return nothing at once.
+        public var timedOut: Bool {
+            regex.hasTimedOut
+        }
+
         public func parse(_ text: String) -> [String: String] {
-            guard
-                let match = regex.firstMatch(
-                    in: text,
-                    range: NSRange(text.startIndex..., in: text)
-                ),
-                match.numberOfRanges == keys.count + 1 else { return [:] }
+            guard case let .completed(groups?) = regex.firstMatchGroups(in: text),
+                  groups.count == keys.count + 1 else { return [:] }
 
             var result: [String: String] = [:]
             for (position, key) in keys.enumerated() {
-                guard let range = Range(match.range(at: position + 1), in: text) else { continue }
-                let value = text[range].trimmingCharacters(in: .whitespaces)
+                guard let value = groups[position + 1]?.trimmingCharacters(in: .whitespaces)
+                else { continue }
                 if !value.isEmpty, result[key] == nil { result[key] = value }
             }
             return result

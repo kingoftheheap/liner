@@ -63,7 +63,7 @@ struct QuickActionsPanel: View {
     }
 
     var body: some View {
-        let rows = plan()
+        let (rows, timedOut) = plan()
         let showsField = Set(rows.compactMap(\.field)).count > 1
         let hasChange = rows.contains { $0.before != $0.after }
         let renames = renamesFiles
@@ -130,8 +130,12 @@ struct QuickActionsPanel: View {
                 )
                 .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                if let caption = blockReason ??
-                    (hasChange ? nil : String(localized: "No changes to apply."))
+                if let caption = blockReason ?? (timedOut
+                    ?
+                    String(
+                        localized: "The pattern took too long and was stopped. Try a simpler one."
+                    )
+                    : hasChange ? nil : String(localized: "No changes to apply."))
                 {
                     Text(caption).font(.caption).foregroundStyle(.secondary)
                 }
@@ -291,14 +295,15 @@ struct QuickActionsPanel: View {
         .fixedSize()
     }
 
-    private func plan() -> [Row] {
+    /// The preview rows, and whether a regex ran out of time while making them (#35, #36).
+    private func plan() -> (rows: [Row], timedOut: Bool) {
         let targets = model.actionTargets
         switch action {
         case .importFilename:
             // Compile the pattern once, not once per file per keystroke (#18).
             let importer = FilenameImportPattern(pattern)
             let compiled = importer.compiled()
-            return targets.map { track in
+            let rows = targets.map { track in
                 let edits = (compiled?.parse(importer.text(for: track.url)) ?? [:])
                     .map { (key: $0.key, values: [$0.value]) }
                     .sorted { $0.key < $1.key }
@@ -309,19 +314,20 @@ struct QuickActionsPanel: View {
                     before: "", after: summary, edits: edits
                 )
             }
+            return (rows, compiled?.timedOut ?? false)
 
         case .copyField where sourceKey == Self.patternSource:
-            return targets.map { track in
+            return (targets.map { track in
                 previewRow(
                     track, key: destKey,
                     edits: QuickActionPlanner.formatField(
                         pattern: copyPattern, into: destKey, tags: track.tags
                     )
                 )
-            }
+            }, false)
 
         case .copyField:
-            return targets.flatMap { track -> [Row] in
+            return (targets.flatMap { track -> [Row] in
                 let edits = QuickActionPlanner.copyField(
                     from: sourceKey, to: destKey, move: moveField, tags: track.tags
                 )
@@ -335,11 +341,15 @@ struct QuickActionsPanel: View {
                     rows.append(previewRow(track, key: sourceKey, edits: [clear]))
                 }
                 return rows
-            }
+            }, false)
 
         case .changeCase, .findReplace:
+            // Compile the regex once, reused across the whole selection (#18).
+            let replacer = currentReplacer
             if onFilenames {
-                return model.previewFilenameEdit(stemTransform).map { proposal in
+                let transform: (String) -> String = action == .findReplace
+                    ? { replacer.apply($0) } : stemTransform
+                let rows = model.previewFilenameEdit(transform).map { proposal in
                     Row(
                         id: "\(proposal.source.path)#filename", url: proposal.source,
                         fileName: proposal.sourceName, before: proposal.sourceName,
@@ -349,10 +359,9 @@ struct QuickActionsPanel: View {
                         edits: []
                     )
                 }
+                return (rows, replacer.timedOut)
             }
-            // Compile the regex once, reused across the whole selection (#18).
-            let replacer = currentReplacer
-            return targets.flatMap { track in
+            let rows = targets.flatMap { track in
                 targetKeys.map { key in
                     previewRow(
                         track, key: key,
@@ -364,6 +373,7 @@ struct QuickActionsPanel: View {
                     )
                 }
             }
+            return (rows, replacer.timedOut)
         }
     }
 
