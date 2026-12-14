@@ -83,8 +83,10 @@ Quit Liner with **Liner ▸ Quit Liner**. If it asks about unsaved changes, clic
 
 | Step | Result (PASS / FAIL / BLOCKED (input)) | What was seen |
 |---|---|---|
-| S1–S3 setup | | |
-| A4 slow regex stopped | | |
-| A5 normal regex works | | |
-| B3 slow import stopped | | |
-| C2 normal import works | | |
+| S1–S3 setup | PASS | No "What do you tag?" sheet appeared. File ▸ Open Folder…, ⇧⌘G, the path, then Open: the list showed `Band - Song.flac`, `slow-title.flac` and `word word word…`. Tags ▸ Quick Actions… opened the window. I selected `slow-title.flac` (A1) just before opening Quick Actions, so the panel wouldn't drop behind the main window. |
+| A4 slow regex stopped | PASS | Find & Replace, Apply to Fields, field Title, Regex on, Whole field only off. Typed Find `(a+)+$` and Replace `X`, both checked by zoom. The screenshot about 1 s after the last character showed the typed text and the caption "The pattern took too long and was stopped. Try a simpler one." There was no spinning cursor. The preview kept the title unchanged on both sides (`…aaab` → `…aaab`). |
+| A5 normal regex works | PASS | Find ⌘A, then `a+b`: the preview after-value was `X`, and the caption was back to just "Edits the field(s) shown. Review in the list, then Save." |
+| B3 slow import stopped | PASS | Selected the `word word word…` file, then Import from Filename. Pattern ⌘A, then `%a% %b% %c% %d% %e% %f% %g% %h%.x`, checked by zoom. About 1 s later the window was responsive and the caption read "The pattern took too long and was stopped. Try a simpler one." The preview row showed `— → —`, no values. |
+| C2 normal import works | PASS | Selected `Band - Song.flac`. Pattern ⌘A, then `%artist% - %title%`: the preview showed `ARTIST=Band, TITLE=Song` with no "stopped" caption. I clicked Close (C3); nothing was applied. |
+
+Run by Claude with computer use on 2026-12-13, about 20:03–20:05. There were no input problems and nothing was BLOCKED. After clicking a row in the main window, I brought Quick Actions back with Tags ▸ Quick Actions…, as the runbook's menu rule asks. Cleanup: Liner ▸ Quit Liner, with no unsaved-changes prompt.
