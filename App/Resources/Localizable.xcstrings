@@ -990,6 +990,7 @@
     "This example can't be changed. Duplicate it to make your own copy." : {},
     "This file has no backups yet. Liner makes one each time it saves or renames the file." : {},
     "This file has no backups. Backups are off in Settings ▸ Backups." : {},
+    "this file type can't store the field %@, so nothing was saved. Remove or rename that field, then save again." : {},
     "Title" : {},
     "To" : {
       "comment" : "Label of a menu choosing the tag field to copy into."

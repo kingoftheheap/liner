@@ -137,14 +137,16 @@ public struct EditingState: Sendable, Equatable {
 
     // MARK: Persistence bookkeeping
 
-    /// Marks the given files as saved: their current tags become the new baseline and
-    /// any staged cover change is cleared.
-    public mutating func markSaved(_ urls: Set<URL>) {
-        for index in tracks.indices where urls.contains(tracks[index].url) {
-            baseline[tracks[index].url] = tracks[index].tags
-        }
-        for url in urls {
-            pendingCovers[url] = nil
+    /// Marks what was written as saved: each written snapshot's tags become that file's
+    /// baseline, and its staged cover is cleared if it is still the one written. An edit
+    /// made while the write ran differs from the snapshot, so it stays unsaved (#31).
+    public mutating func markSaved(_ written: [PendingSave]) {
+        for item in written {
+            let url = item.track.url
+            baseline[url] = item.track.tags
+            if pendingCovers[url] == item.coverChange {
+                pendingCovers[url] = nil
+            }
         }
         refreshDirty()
     }

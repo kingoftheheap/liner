@@ -32,7 +32,7 @@ public struct BackupStore: Sendable {
         let folder = folder(for: source)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let name = "\(source.lastPathComponent).\(Self.stamp(date)).bak"
+        let name = "\(Self.baseName(source.lastPathComponent)).\(Self.stamp(date)).bak"
         let destination = FileSafety.uniqueSibling(folder.appendingPathComponent(name))
         try FileManager.default.copyItem(at: source, to: destination)
         if keepPerFile > 0 {
@@ -61,7 +61,7 @@ public struct BackupStore: Sendable {
         for case let url as URL in files {
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
                   url.lastPathComponent.range(
-                      of: #"\.\d{8}-\d{6}\.bak(\.\d+)?$"#, options: .regularExpression
+                      of: #"\.\d{8}-\d{6}Z?\.bak(\.\d+)?$"#, options: .regularExpression
                   ) != nil
             else { continue }
             found.append(url)
@@ -108,10 +108,10 @@ public struct BackupStore: Sendable {
         let folder = folder(for: source)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path),
               let pattern = try? NSRegularExpression(pattern: "^"
-                  + NSRegularExpression.escapedPattern(for: source.lastPathComponent)
-                  + #"\.(\d{8}-\d{6})\.bak(?:\.(\d+))?$"#)
+                  + NSRegularExpression.escapedPattern(for: Self.baseName(source.lastPathComponent))
+                  + #"\.(\d{8}-\d{6}Z?)\.bak(?:\.(\d+))?$"#)
         else { return [] }
-        let found = names.compactMap { name -> (stamp: String, suffix: Int, url: URL)? in
+        let found = names.compactMap { name -> (date: Date, suffix: Int, url: URL)? in
             let ns = name as NSString
             guard let m = pattern.firstMatch(
                 in: name,
@@ -120,9 +120,15 @@ public struct BackupStore: Sendable {
             else { return nil }
             let suffix = m.range(at: 2)
                 .location == NSNotFound ? 0 : Int(ns.substring(with: m.range(at: 2))) ?? 0
-            return (ns.substring(with: m.range(at: 1)), suffix, folder.appendingPathComponent(name))
+            guard let date = Self.date(fromStamp: ns.substring(with: m.range(at: 1)))
+            else { return nil }
+            return (date, suffix, folder.appendingPathComponent(name))
         }
-        return found.sorted { ($0.stamp, $0.suffix) > ($1.stamp, $1.suffix) }.map(\.url)
+        // By the time each stamp names, not by the text: a local-time stamp from before
+        // #32 can sort after a newer one when the clock went back.
+        return found.sorted {
+            ($0.date, $0.suffix) > ($1.date, $1.suffix)
+        }.map(\.url)
     }
 
     public enum RestoreError: Error, Equatable, LocalizedError {
@@ -150,7 +156,7 @@ public struct BackupStore: Sendable {
         }
         let staged = target.deletingLastPathComponent()
             .appendingPathComponent(
-                ".\(target.lastPathComponent).liner-restore-\(UUID().uuidString)"
+                ".liner-restore-\(UUID().uuidString)" // no file name in it: fits any name (#37)
             )
         try fm.copyItem(at: backup, to: staged)
         do {
@@ -166,8 +172,15 @@ public struct BackupStore: Sendable {
     public static func date(of backup: URL) -> Date? {
         let parts = backup.lastPathComponent.components(separatedBy: ".")
         guard let bak = parts.lastIndex(of: "bak"), bak > 0 else { return nil }
-        let stamp = Array(parts[bak - 1])
-        guard stamp.count == 15, stamp[8] == "-" else { return nil }
+        return date(fromStamp: parts[bak - 1])
+    }
+
+    /// `yyyyMMdd-HHmmssZ` is UTC (#32); `yyyyMMdd-HHmmss`, from earlier versions, is local
+    /// time.
+    private static func date(fromStamp text: String) -> Date? {
+        let stamp = Array(text)
+        let utc = stamp.count == 16 && stamp[15] == "Z"
+        guard stamp.count == 15 || utc, stamp[8] == "-" else { return nil }
         func number(_ range: Range<Int>) -> Int? {
             Int(String(stamp[range]))
         }
@@ -178,7 +191,29 @@ public struct BackupStore: Sendable {
         c.hour = number(9 ..< 11)
         c.minute = number(11 ..< 13)
         c.second = number(13 ..< 15)
-        return Calendar(identifier: .gregorian).date(from: c)
+        var calendar = Calendar(identifier: .gregorian)
+        if utc, let zone = TimeZone(identifier: "UTC") { calendar.timeZone = zone }
+        return calendar.date(from: c)
+    }
+
+    /// The file name a backup's name starts with. A name too long to take the stamp within
+    /// 255 bytes is cut on a character boundary and given a short hash of the whole name,
+    /// so its backups can still be made and found (#37).
+    static func baseName(_ name: String) -> String {
+        let limit = 255 - ".yyyyMMdd-HHmmssZ.bak.99".utf8.count
+        guard name.utf8.count > limit else { return name }
+        var hash: UInt32 = 2_166_136_261 // FNV-1a: stable across launches, unlike Hasher
+        for byte in name.utf8 {
+            hash = (hash ^ UInt32(byte)) &* 16_777_619
+        }
+        let tag = "~" + String(format: "%08x", hash)
+        var cut = ""
+        for character in name {
+            guard cut.utf8.count + String(character).utf8.count + tag.utf8.count <= limit
+            else { break }
+            cut.append(character)
+        }
+        return cut + tag
     }
 
     /// The folder holding `source`'s backups: its own folder's path mirrored under `root`.
@@ -187,13 +222,15 @@ public struct BackupStore: Sendable {
         return root.appendingPathComponent(relativeDir, isDirectory: true)
     }
 
-    /// Compact sortable timestamp (yyyyMMdd-HHmmss) built without DateFormatter so
+    /// Compact timestamp in UTC (yyyyMMdd-HHmmssZ), so it never goes back when the clock
+    /// changes for daylight saving or a new time zone (#32). Built without DateFormatter so
     /// the type stays trivially Sendable.
     private static func stamp(_ date: Date) -> String {
-        let c = Calendar(identifier: .gregorian)
-            .dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        if let zone = TimeZone(identifier: "UTC") { calendar.timeZone = zone }
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         return String(
-            format: "%04d%02d%02d-%02d%02d%02d",
+            format: "%04d%02d%02d-%02d%02d%02dZ",
             c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0, c.second ?? 0
         )
     }

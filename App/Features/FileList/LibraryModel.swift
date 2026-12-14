@@ -501,14 +501,38 @@ final class LibraryModel {
 
     /// Awaitable load (used by the UI via `load`, and directly by tests).
     /// `selectingAll` selects every loaded file (opening a folder, a drop); reload and
-    /// rename leave the selection alone.
-    func loadFiles(_ urls: [URL], selectingAll: Bool = false) async {
+    /// rename leave the selection alone. `keepingEdits` is for the reload after a rename
+    /// (old path → new) or restore (empty): those start only with nothing unsaved, so any
+    /// edit unsaved now was typed while they ran, and it is put back on the reloaded file
+    /// instead of being dropped (#31).
+    func loadFiles(
+        _ urls: [URL],
+        selectingAll: Bool = false,
+        keepingEdits moved: [URL: URL]? = nil
+    ) async {
         isLoading = true
         flash = nil
         flashTask?.cancel()
-        pendingFieldEdit = nil
+        if moved == nil { pendingFieldEdit = nil }
         let loaded = await store.loadAll(urls: urls)
+        var typed: [PendingSave] = []
+        if moved != nil {
+            commitPendingFieldEdit()
+            typed = editing.pendingSaves()
+        }
+        pendingFieldEdit = nil
         editing = EditingState(loaded)
+        if let moved, !typed.isEmpty {
+            let loadedURLs = Set(loaded.map(\.url))
+            var changes: [FieldChange] = []
+            for item in typed {
+                let target = moved[item.track.url.standardizedFileURL] ?? item.track.url
+                guard loadedURLs.contains(target) else { continue }
+                changes += item.fieldChanges(to: target)
+                if let cover = item.coverChange { editing.setCover(cover, targets: [target]) }
+            }
+            editing.setFields(changes)
+        }
         tagPanelResetCount += 1
         applySort()
         if selectingAll {
@@ -953,7 +977,7 @@ final class LibraryModel {
             }
             return SaveOutcome(saved: ok, failures: failures)
         }.value
-        editing.markSaved(outcome.saved)
+        editing.markSaved(pending.filter { outcome.saved.contains($0.track.url) })
         tickSaveIfClean()
         isLoading = false
         alert = outcome.failures.isEmpty ? nil : AppAlert(
@@ -987,6 +1011,10 @@ final class LibraryModel {
         case TagWriter.WriteError.saveFailed:
             String(
                 localized: "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)"
+            )
+        case let TagWriter.WriteError.fieldsNotSupported(_, keys):
+            String(
+                localized: "this file type can't store the field \(keys.joined(separator: ", ")), so nothing was saved. Remove or rename that field, then save again."
             )
         case FileSafety.Violation.symbolicLink:
             String(localized: "it is a symbolic link (Liner won't write through links)")
@@ -1403,7 +1431,7 @@ final class LibraryModel {
         if !moved.isEmpty {
             completedGuideSteps.insert(.rename)
         }
-        await loadFiles(newURLs)
+        await loadFiles(newURLs, keepingEdits: moved)
         if outcome.failures.isEmpty, !moved.isEmpty {
             showFlash(String(localized: "Renamed \(CountText.files(moved.count))."))
         }
@@ -1501,7 +1529,7 @@ final class LibraryModel {
         if let failure {
             alert = AppAlert(title: String(localized: "Couldn't Restore"), message: failure)
         }
-        await loadFiles(tracks.map(\.url))
+        await loadFiles(tracks.map(\.url), keepingEdits: [:])
         if failure == nil {
             showFlash(String(localized: "Restored “\(url.lastPathComponent)”."))
         }

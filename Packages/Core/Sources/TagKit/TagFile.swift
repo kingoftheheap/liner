@@ -44,13 +44,18 @@ public final class TagFile {
         return Self.stringArray(arr, count)
     }
 
-    /// Replaces all values for `key`. Passing an empty array removes the field.
+    /// Keys set with values that this file's format can't store, in the order tried (#33).
+    public private(set) var rejectedKeys: [String] = []
+
+    /// Replaces all values for `key`. Passing an empty array removes the field. A key the
+    /// format can't store is not set and is added to `rejectedKeys`.
     public func setValues(_ values: [String], forKey key: String) {
-        key.withCString { k in
+        let stored = key.withCString { k in
             Self.withCStringArray(values) { ptr, count in
-                _ = tk_set_property(handle, k, ptr, count)
+                tk_set_property(handle, k, ptr, count)
             }
         }
+        if !stored { rejectedKeys.append(key.uppercased()) }
     }
 
     /// Every property key present on the file.

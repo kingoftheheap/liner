@@ -265,8 +265,10 @@ bool tk_set_property(TKFile *f, const char *key, const char *const *values, size
         }
         props.replace(k, list);
     }
-    f->ref.setProperties(props);
-    return true;
+    // TagLib hands back what the format can't store (for example "=" or non-ASCII
+    // characters in a Vorbis or MP4 key); report that key instead of dropping it (#33).
+    const TagLib::PropertyMap rejected = f->ref.setProperties(props);
+    return !(count > 0 && rejected.contains(k));
 }
 
 char **tk_all_keys(TKFile *f, size_t *out_count) {
