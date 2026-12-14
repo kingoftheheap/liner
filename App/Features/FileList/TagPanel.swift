@@ -81,15 +81,21 @@ struct TagPanel: View {
         }
     }
 
-    /// While typing, the capitalized name the field will get; after Add, what happened.
+    /// While typing, what Add will do; after Add, what it did. Names are shown as the panel
+    /// labels them (stored in capitals, shown capitalized), and case is ignored, so typing
+    /// "MY=KEY" finds the field labelled "My=Key" (#47).
     private var addFieldCaption: String? {
         let typed = newFieldName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !typed.isEmpty {
-            let name = typed.uppercased()
-            return name == typed ? nil :
-                String(localized: "Adds “\(name)”: field names are capitals.")
+        guard !typed.isEmpty else { return addNote }
+        let key = typed.uppercased()
+        let name = ColumnSpec.displayName(forKey: key)
+        if model.tagPanelFieldKeys.contains(key) {
+            return String(localized: "“\(name)” is already in this panel.")
         }
-        return addNote
+        if ColumnSpec.candidates.contains(where: { $0.key == key }) {
+            return String(localized: "Shows “\(name)” again.")
+        }
+        return name == typed ? nil : String(localized: "Adds “\(name)”: field names ignore case.")
     }
 
     private func addField(_ scroll: ScrollViewProxy) {
