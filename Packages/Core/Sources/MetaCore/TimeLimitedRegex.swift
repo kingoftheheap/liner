@@ -92,7 +92,7 @@ public struct TimeLimitedRegex: Sendable {
     public func firstMatch(in string: String, group: Int) -> RegexOutcome<String?> {
         switch firstMatchGroups(in: string) {
         case let .completed(groups):
-            .completed(groups.flatMap { group < $0.count ? $0[group] : nil })
+            .completed(groups.flatMap { $0.indices.contains(group) ? $0[group] : nil })
         case .timedOut:
             .timedOut
         case .inputTooLong:
