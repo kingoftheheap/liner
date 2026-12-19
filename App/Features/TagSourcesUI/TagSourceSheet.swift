@@ -23,6 +23,7 @@ struct TagSourceSheet: View {
         case search
         case results
         case preview
+        case split
     }
 
     @State private var phase: Phase = .search
@@ -52,6 +53,14 @@ struct TagSourceSheet: View {
             case .search: searchView
             case .results: resultsView
             case .preview: previewView
+            case .split:
+                if let release, let plan {
+                    SplitChaptersView(
+                        model: model, release: release, files: plan.orderedFiles, fields: fields,
+                        cover: includeCover ? cover : nil,
+                        back: { phase = .preview }, close: { dismiss() }
+                    )
+                }
             }
         }
         .padding(20)
@@ -299,9 +308,18 @@ struct TagSourceSheet: View {
                 }
 
                 if let message = modeMessage(plan.mode) {
-                    Label(message, systemImage: "info.circle")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    // Files that don't line up are a warning; the other messages are notes.
+                    let isWarning = plan.mode == .bookLevelOnly(.chaptersDoNotFit)
+                    Label(
+                        message,
+                        systemImage: isWarning ? "exclamationmark.triangle" : "info.circle"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(isWarning ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                }
+
+                if LibraryModel.canSplit(release, plan: plan) {
+                    Button("Split by chapters…") { phase = .split }
                 }
 
                 Divider()

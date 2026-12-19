@@ -1,0 +1,160 @@
+import AudioSplit
+import Foundation
+import MetaCore
+import TagKit
+import TagSources
+import Testing
+@testable import Liner
+
+/// Split by chapters through the app's model (SPL-01..06, #61), on the generated book in
+/// Fixtures/split: 4 files whose ends don't match the 4 chapters.
+@MainActor @Suite(.serialized) struct SplitChaptersTests {
+    private struct Setup {
+        let dir: URL
+        let files: [URL]
+        let model: LibraryModel
+        let release: SourceRelease
+        let plan: MatchPlan
+    }
+
+    private func setUp(_ kind: String, titles: [String] = ["Opening", "One", "Two", "Three"])
+        async throws -> Setup
+    {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("liner-split-\(UUID().uuidString)")
+        let holding = dir.appendingPathComponent("Originals")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        try fm.copyItem(
+            at: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("../Fixtures/split/\(kind)").standardizedFileURL,
+            to: holding
+        )
+        let files = try fm.contentsOfDirectory(at: holding, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("Part") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for (index, url) in files.enumerated() {
+            try TagWriter.update(path: url.path, backup: nil) { file in
+                file.setValues(["Part \(index + 1)"], forKey: TagKey.title)
+                file.setValues(["\(index + 1)/4"], forKey: TagKey.track)
+                file.setValues(["1"], forKey: TagKey.disc)
+                file.setValues(["Fiction"], forKey: TagKey.genre)
+                file.setValues(["Kept"], forKey: TagKey.artist)
+                file.setValues(["-3 dB"], forKey: "REPLAYGAIN_TRACK_GAIN")
+            }
+        }
+        let model = LibraryModel()
+        let defaults = try #require(UserDefaults(suiteName: "liner.tests.split"))
+        defaults.removePersistentDomain(forName: "liner.tests.split")
+        model.sourceDefaults = defaults
+        model.backupStore = BackupStore(root: dir.appendingPathComponent("backups"))
+        await model.openFolder(holding)
+        let lengths = [3000, 14000, 5000, 8000]
+        let release = SourceRelease(
+            id: "x", title: "Test Book", artist: "Test Author", date: "2026-01-02",
+            tracks: zip(titles, lengths).enumerated().map {
+                SourceTrack(position: $0.offset + 1, title: $0.element.0, artist: nil,
+                            discNumber: 1, durationMs: $0.element.1)
+            },
+            coverArtAvailable: false, narrators: ["Test Narrator"], isAudiobook: true
+        )
+        return Setup(dir: dir, files: files, model: model, release: release,
+                     plan: ReleaseMatcher.plan(release: release, files: model.actionTargets))
+    }
+
+    @Test(arguments: [("mono", "mp3"), ("stereo", "m4b")])
+    func newFilesAreTaggedAndOpened(kind: String, ext: String) async throws {
+        let s = try await setUp(kind, titles: ["Opening", "One", "", "Three"])
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let before = try s.files.map { try Data(contentsOf: $0) }
+        #expect(LibraryModel.canSplit(s.release, plan: s.plan))
+        let split = try await s.model.planSplit(s.release, files: s.plan.orderedFiles) { _ in }
+        let folder = LibraryModel.splitFolder(for: s.release, files: s.plan.orderedFiles)
+        var fields = LibraryModel.ReleaseFieldOptions()
+        fields.artist = false // an unticked field keeps the original's value
+        try await s.model.performSplit(split, release: s.release, fields: fields,
+                                       cover: TestImage.png, folder: folder) { _ in }
+
+        let tracks = s.model.tracks.sorted { $0.fileName < $1.fileName }
+        #expect(folder.lastPathComponent == "Test Book – Chapters")
+        #expect(tracks.map(\.fileName)
+            == ["01 Opening.\(ext)", "02 One.\(ext)", "03.\(ext)", "04 Three.\(ext)"])
+        #expect(tracks.map { $0.tags.first(TagKey.title) } == ["Opening", "One", nil, "Three"])
+        #expect(tracks.map { $0.tags.first(TagKey.track) } == ["1", "2", "3", "4"])
+        for track in tracks {
+            #expect(track.tags.first(TagKey.album) == "Test Book")
+            #expect(track.tags.first(TagKey.artist) == "Kept")
+            #expect(track.tags.first(TagKey.composer) == "Test Narrator")
+            #expect(track.tags.first(TagKey.genre) == "Fiction")
+            #expect(track.tags.first(TagKey.disc) == nil)
+            #expect(track.tags.first("REPLAYGAIN_TRACK_GAIN") == nil)
+            #expect(TagStore.readCover(url: track.url)?.data == TestImage.png)
+        }
+        #expect(!s.model.canSave)
+        #expect(s.model.completedGuideSteps.isSuperset(of: [.getTags, .save]))
+        #expect(try s.files.map { try Data(contentsOf: $0) } == before)
+        // Now one file per chapter, so a split is no longer offered.
+        let again = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+        #expect(!LibraryModel.canSplit(s.release, plan: again))
+    }
+
+    @Test func unsavedEditsAndAnUnclearOrderAreRefused() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        await #expect(throws: SplitRefusal.orderUnclear) {
+            _ = try await s.model.planSplit(s.release, files: s.files.reversed()) { _ in }
+        }
+        s.model.setField(TagKey.genre, value: "Other")
+        await #expect(throws: SplitRefusal.unsavedEdits) {
+            _ = try await s.model.planSplit(s.release, files: s.files) { _ in }
+        }
+    }
+
+    @Test func splitIsOfferedOnlyForAudiobooksWithChapterLengths() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        func release(isAudiobook: Bool, lengths: Bool) -> SourceRelease {
+            SourceRelease(
+                id: "x", title: "T", artist: "A", date: nil,
+                tracks: s.release.tracks.map {
+                    SourceTrack(position: $0.position, title: $0.title, artist: nil, discNumber: 1,
+                                durationMs: lengths ? $0.durationMs : nil)
+                },
+                coverArtAvailable: false, isAudiobook: isAudiobook
+            )
+        }
+        #expect(LibraryModel.canSplit(release(isAudiobook: true, lengths: true), plan: s.plan))
+        #expect(!LibraryModel.canSplit(release(isAudiobook: false, lengths: true), plan: s.plan))
+        #expect(!LibraryModel.canSplit(release(isAudiobook: true, lengths: false), plan: s.plan))
+    }
+
+    @Test func quittingDuringASplitStopsItAndCleansUp() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let split = try await s.model.planSplit(s.release, files: s.files) { _ in }
+        let folder = LibraryModel.splitFolder(for: s.release, files: s.files)
+        let work = Task {
+            try await s.model.performSplit(split, release: s.release, fields: .init(), cover: nil,
+                                           folder: folder)
+            { _ in
+                // Hold the split after its first file until Quit has cancelled it.
+                let limit = Date().addingTimeInterval(10)
+                while !Task.isCancelled, Date() < limit { usleep(1000) }
+            }
+        }
+        while s.model.runningSplit == nil { await Task.yield() }
+        #expect(s.model.terminationDecision() == .later)
+        #expect(s.model.statusText == "Stopping the split, then quitting.")
+        await #expect(throws: CancellationError.self) { try await work.value }
+        let left = try FileManager.default.contentsOfDirectory(atPath: s.dir.path)
+        #expect(Set(left).subtracting(["backups"]) == ["Originals"])
+    }
+}
+
+/// 1x1 PNG.
+private enum TestImage {
+    static let png =
+        Data(
+            base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        ) ??
+        Data()
+}
