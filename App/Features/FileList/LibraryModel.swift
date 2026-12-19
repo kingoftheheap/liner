@@ -70,6 +70,8 @@ final class LibraryModel {
     var panelPresenter: ((ToolPanel) -> Void)?
     /// True while a saved edit started from the Saved Edits panel is running.
     private(set) var isRunningSavedEdit = false
+    /// A running split by chapters (#61); Quit cancels it and waits for its cleanup.
+    var runningSplit: Task<Void, Never>?
 
     /// Opens (or brings forward) a panel, under the same rules as `present`.
     func openPanel(_ panel: ToolPanel) {
@@ -384,11 +386,15 @@ final class LibraryModel {
         if pendingUnsavedAction != nil || quitIsWaitingForWork {
             return .cancel
         }
-        if saveInFlight != nil || isRunningSavedEdit {
+        if saveInFlight != nil || isRunningSavedEdit || runningSplit != nil {
             quitIsWaitingForWork = true
-            quitWaitNotice = isRunningSavedEdit
-                ? "Quitting after the saved edit finishes."
-                : "Quitting after the save finishes."
+            quitWaitNotice = if runningSplit != nil {
+                String(localized: "Stopping the split, then quitting.")
+            } else if isRunningSavedEdit {
+                "Quitting after the saved edit finishes."
+            } else {
+                "Quitting after the save finishes."
+            }
             Task { await quitAfterRunningWork() }
             return .later
         }
@@ -414,6 +420,8 @@ final class LibraryModel {
 
     /// Waits for a running Saved Edits panel run, then for any running save.
     private func waitForRunningWork() async {
+        runningSplit?.cancel()
+        await runningSplit?.value
         await savedEditRun?.value
         while let running = saveInFlight {
             _ = await running.value
@@ -1029,7 +1037,7 @@ final class LibraryModel {
         let reason: String
     }
 
-    private nonisolated static func describe(_ error: Error) -> String {
+    nonisolated static func describe(_ error: Error) -> String {
         switch error {
         case TagWriter.WriteError.openFailed:
             String(localized: "the file could not be opened")
@@ -1645,17 +1653,12 @@ final class LibraryModel {
         includedFiles: Set<URL>?
     ) {
         var edits: [(url: URL, key: String, values: [String])] = []
-        let year = release.date.flatMap { String($0.prefix(4)) }
-        let narrator = release.narrators.joined(separator: ", ")
         // Book details and cover go to every file the matcher considered: paired,
         // unticked and unpaired alike (design decision 2026-12-05).
         let bookFiles = plan.orderedFiles
         let pairedFiles = Set(plan.pairs.map(\.fileURL))
         for url in bookFiles {
-            edits += bookEdits(release: release, fields: fields, year: year, url: url)
-            if fields.narrator, !narrator.isEmpty {
-                edits.append((url: url, key: TagKey.composer, values: [narrator]))
-            }
+            edits += audiobookEdits(release: release, fields: fields, url: url)
         }
         // Filename numbers are used for Track only when every file has one and they
         // are all distinct; otherwise the chapter / list position is used.
@@ -1689,6 +1692,22 @@ final class LibraryModel {
         }
         applyFieldEdits(edits)
         stageCover(cover, on: Set(bookFiles))
+    }
+
+    /// An audiobook's book-level fields for one file: `bookEdits` plus the narrator as
+    /// Composer. Shared by Get Tags and Split by chapters.
+    func audiobookEdits(
+        release: SourceRelease,
+        fields: ReleaseFieldOptions,
+        url: URL
+    ) -> [(url: URL, key: String, values: [String])] {
+        let year = release.date.flatMap { String($0.prefix(4)) }
+        var edits = bookEdits(release: release, fields: fields, year: year, url: url)
+        let narrator = release.narrators.joined(separator: ", ")
+        if fields.narrator, !narrator.isEmpty {
+            edits.append((url: url, key: TagKey.composer, values: [narrator]))
+        }
+        return edits
     }
 
     /// Artist, Album, Album Artist and Date from the release, for one file. A blank
@@ -2044,7 +2063,7 @@ final class LibraryModel {
     }
 
     /// Guide steps done for the current folder.
-    private(set) var completedGuideSteps: Set<GuideStep> = []
+    var completedGuideSteps: Set<GuideStep> = []
 
     /// The user closed the guide with its close button; it returns when the next folder opens.
     var guideHiddenForFolder = false

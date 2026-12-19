@@ -133,6 +133,19 @@ The app must present a **single, unified interface** across all supported file t
 | SRC-05 | Match a multi-track album release to the selected files (by track order / fuzzy match) and apply per-track. | Must |
 | SRC-06 | Respect API authentication, rate limits, and terms of each source. | Must |
 
+### 10a. Split by chapters (added 2026-12-18, #61)
+
+For an audiobook whose files end partway through chapters. Design: `docs/superpowers/specs/2026-12-18-split-by-chapters-design.md`.
+
+| ID | Requirement | Priority |
+|----|-------------|----------|
+| SPL-01 | Cut an audiobook's files into one new file per listed chapter by copying the compressed audio unchanged (no re-encoding). MP3 and AAC-LC (M4A/M4B). | Should |
+| SPL-02 | Take the cut points from the source's chapter list. Refuse when the files' total length differs from the list's by more than 5 seconds. | Must |
+| SPL-03 | Move each cut to a pause near its listed time, and mark cuts that have no clear pause. | Must |
+| SPL-04 | Preview the file order, the new files, and their start times before anything is written. Give the reason when a split isn't possible. | Must |
+| SPL-05 | Never change the originals. Write to a new folder that appears only when complete; a failure, cancel or quit leaves nothing behind. | Must |
+| SPL-06 | Give the new files chapter titles, track numbers, book details and a cover. | Must |
+
 ---
 
 ## 11. Copy Tags from Tags (Tag → Tag)
@@ -221,7 +234,7 @@ These are implementation recommendations, not user-facing requirements — but t
 
 ## 18. Out of Scope (explicitly)
 
-To keep "complex tasks possible" without scope creep, the following are **not** required unless added later: audio playback/transcoding, audio format conversion, lyrics fetching, library streaming, and ID3 chapter editing for podcasts (M4B/MKV chapter support may be considered separately).
+To keep "complex tasks possible" without scope creep, the following are **not** required unless added later: audio playback/transcoding, audio format conversion, editing audio other than the copy-only split in §10a, lyrics fetching, library streaming, and ID3 chapter editing for podcasts (M4B/MKV chapter support may be considered separately).
 
 ---
 
@@ -237,6 +250,7 @@ To keep "complex tasks possible" without scope creep, the following are **not** 
 | Renaming files (Tag → Filename) | §8 |
 | Importing metadata from filenames | §9 |
 | Online Tag Sources (Discogs, MusicBrainz, custom) | §10 |
+| Split by chapters (not in Mp3tag) | §10a |
 | Copying tags from tags (Tag → Tag) | §11 |
 | Assign track/disc numbers | §12 |
 | Quick Actions | §13 |

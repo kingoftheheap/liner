@@ -1,0 +1,195 @@
+import AudioSplit
+import SwiftUI
+import TagSources
+
+/// The Split by chapters step of Get Tags: a preview of the new files, then the split (SPL-01..06,
+/// #61).
+struct SplitChaptersView: View {
+    let model: LibraryModel
+    let release: SourceRelease
+    let files: [URL]
+    let fields: LibraryModel.ReleaseFieldOptions
+    let cover: Data?
+    let back: () -> Void
+    let close: () -> Void
+
+    @State private var plan: SplitPlan?
+    @State private var folder: URL?
+    @State private var errorText: String?
+    @State private var progress = 0.0
+    @State private var isSplitting = false
+    @State private var work: Task<Void, Never>?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Split by chapters").font(.callout).bold()
+                Text(release.title).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(
+                "Joining, in this order: \(files.map(\.lastPathComponent).joined(separator: ", "))"
+            )
+            .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+            .help(files.map(\.lastPathComponent).joined(separator: "\n"))
+
+            if let errorText {
+                Label(errorText, systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.orange)
+            }
+            if let plan {
+                if plan.needsCare {
+                    Label("Most cuts have no clear pause. This may be a different edition.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                partsList(plan)
+            } else {
+                Spacer()
+            }
+            if plan == nil, errorText == nil {
+                ProgressView("Finding pauses near each chapter…", value: progress)
+            } else if isSplitting {
+                ProgressView("Writing the new files…", value: progress)
+            }
+            footer
+        }
+        .onAppear(perform: findCuts)
+        .onDisappear { work?.cancel() }
+    }
+
+    private func partsList(_ plan: SplitPlan) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text("New file").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Moved").frame(width: 60, alignment: .trailing)
+                    .help("How far the cut moved from the listed time, to reach a pause")
+                Text("Starts").frame(width: 65, alignment: .trailing)
+                Text("Length").frame(width: 65, alignment: .trailing)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(plan.parts) { part in
+                        HStack(spacing: 10) {
+                            Text(part.fileName).lineLimit(1).truncationMode(.middle)
+                                .help(part.fileName)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if let pause = part.pause, pause != .clear {
+                                Label(pause == .none ? String(localized: "No pause found")
+                                    : String(localized: "No clear pause"),
+                                    systemImage: "exclamationmark.triangle")
+                                    .font(.caption).foregroundStyle(.orange)
+                                    .help("Check the start of this file after splitting.")
+                            }
+                            Text(moved(part)).frame(width: 60, alignment: .trailing)
+                                .foregroundStyle(.secondary)
+                            Text(SplitErrorMessage.clock(part.start)).frame(
+                                width: 65,
+                                alignment: .trailing
+                            )
+                            Text(SplitErrorMessage.clock(part.length)).frame(
+                                width: 65,
+                                alignment: .trailing
+                            )
+                            .foregroundStyle(.secondary)
+                        }
+                        .font(.callout.monospacedDigit())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(spoken(part))
+                    }
+                }
+            }
+            .frame(minHeight: 180)
+            if let folder {
+                HStack {
+                    Text(
+                        "\(CountText.files(plan.sources.count)) → \(CountText.files(plan.parts.count)) in “\(folder.lastPathComponent)”"
+                    )
+                    .lineLimit(1).truncationMode(.middle).help(folder.path)
+                    Button("Change…", action: chooseFolder).disabled(isSplitting)
+                }
+                .font(.callout)
+            }
+            Text(
+                "Originals are not changed. Listen to the start of a few new files before deleting them."
+            )
+            .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Spacer()
+            Button("Back") { work?.cancel(); back() }.disabled(isSplitting)
+            Button("Cancel", role: .cancel) { work?.cancel(); close() }
+                .keyboardShortcut(.cancelAction)
+            Button("Split", action: split)
+                .keyboardShortcut(.defaultAction)
+                .disabled(plan == nil || isSplitting)
+        }
+    }
+
+    private func findCuts() {
+        folder = LibraryModel.splitFolder(for: release, files: files)
+        work = Task {
+            do {
+                plan = try await model.planSplit(release, files: files) { value in
+                    Task { @MainActor in progress = value }
+                }
+            } catch is CancellationError {
+            } catch {
+                errorText = SplitErrorMessage.text(for: error)
+            }
+        }
+    }
+
+    private func split() {
+        guard let plan, let folder else { return }
+        errorText = nil
+        progress = 0
+        isSplitting = true
+        work = Task {
+            do {
+                try await model.performSplit(plan, release: release, fields: fields, cover: cover,
+                                             folder: folder)
+                { value in Task { @MainActor in progress = value } }
+                close()
+            } catch is CancellationError {
+            } catch {
+                errorText = SplitErrorMessage.text(for: error)
+            }
+            isSplitting = false
+        }
+    }
+
+    private func chooseFolder() {
+        guard let folder else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.message = String(localized: "Choose where to put the new folder")
+        if panel.runModal() == .OK, let url = panel.url {
+            self.folder = ChapterSplitter
+                .freeName(url.appendingPathComponent(folder.lastPathComponent))
+        }
+    }
+
+    /// One VoiceOver sentence for a row.
+    private func spoken(_ part: SplitPart) -> String {
+        let start = SplitErrorMessage.clock(part.start)
+        let length = SplitErrorMessage.clock(part.length)
+        var text = String(localized: "\(part.fileName), starts at \(start), length \(length)")
+        if part.pause == PauseResult.none {
+            text += ", " + String(localized: "No pause found")
+        } else if part.pause == .unclear {
+            text += ", " + String(localized: "No clear pause")
+        }
+        return text
+    }
+
+    private func moved(_ part: SplitPart) -> String {
+        part.pause == nil ? "" : String(format: "%+.1f s", part.start - part.listedStart)
+    }
+}

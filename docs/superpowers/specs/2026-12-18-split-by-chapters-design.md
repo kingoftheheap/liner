@@ -70,6 +70,8 @@ If a split isn't possible, the split step says why and its Split button is off. 
 
 **Test this on a real audiobook first.** It is the least certain part of the design. Before building the interface, measure the pauses at true chapter starts and at deliberately shifted times. If the two can't be told apart, stop and bring the result back to the user.
 
+*Result (2026-12-18):* the user asked for a test version instead, ran it on one real audiobook, and reported that the split worked. The shifted-time measurement was not done, so how well the "No clear pause" mark separates right from wrong cuts is not known.
+
 A matching total doesn't prove that every cut is right. The preview says: "Listen to the start of a few new files before deleting the originals."
 
 ### Preview
@@ -99,7 +101,7 @@ Finding the pauses shows progress. Splitting shows progress and can be cancelled
 3. Copy each part's packets, crossing source files where needed. Skip the encoder start and end packets that M4B files declare.
 4. Give each MP3 a Xing/Info header with its frame and byte counts. Without one, a 45.0 s variable-bitrate cut was reported as 45.4 s.
 5. Write tags and cover (below).
-6. Check the result: every source audio packet, except the M4B start and end packets skipped in step 3, was copied exactly once, and each new file reopens with the expected length, within 100 ms.
+6. Check the result: every source audio packet, except the M4B start and end packets skipped in step 3, was copied exactly once, and each new file reopens holding exactly the packets planned for it.
 7. Rename the staging folder to the final name.
 
 On a failure or a cancel, delete the staging folder. Quitting during a split cancels it, deletes the staging folder, then quits (`terminationDecision` currently waits only for a save or a Saved Edits run). The final folder therefore appears only when complete. Originals are opened read-only, so `BackupStore` isn't involved.
@@ -120,7 +122,7 @@ The new folder loads into the file list with nothing unsaved. Get Tags and Save 
 
 | Piece | Place |
 |---|---|
-| Start times, trim choice, total check, names (pure logic) | `TagSources/ChapterSplitPlanner.swift`, beside `ReleaseMatcher` |
+| Start times, trim choice, total check, names (pure logic) | `AudioSplit/SplitSchedule.swift` (moved from `TagSources` while building: only the splitter uses it) |
 | Packet reading and writing, pause search, Xing header, staging | New package target `AudioSplit` (macOS only), depends on `MetaCore` |
 | Running it, unsaved-edits rule, tags, loading the result | `LibraryModel`, with an awaitable function for tests |
 | The split step | New view file in `App/Features/TagSourcesUI/` |

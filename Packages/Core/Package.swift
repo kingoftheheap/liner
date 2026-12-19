@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "TagKit", targets: ["TagKit"]),
         .library(name: "MetaCore", targets: ["MetaCore"]),
         .library(name: "TagSources", targets: ["TagSources"]),
+        .library(name: "AudioSplit", targets: ["AudioSplit"]),
     ],
     targets: [
         // C facade over TagLib (C++17). Needs the vendored TagLib headers to compile
@@ -41,6 +42,10 @@ let package = Package(
         // Discogs / MusicBrainz clients + the TagSource protocol (M7).
         .target(name: "TagSources", dependencies: ["MetaCore"]),
 
+        // Mac-only: copies compressed audio packets into new files (#61).
+        .target(name: "AudioSplit", dependencies: ["MetaCore"]),
+
+        .testTarget(name: "AudioSplitTests", dependencies: ["AudioSplit"]),
         .testTarget(name: "MetaCoreTests", dependencies: ["MetaCore"]),
         // Mac-only: links TagLib and exercises real fixture files.
         .testTarget(name: "TagKitTests", dependencies: ["TagKit"]),
