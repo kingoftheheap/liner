@@ -40,7 +40,7 @@ extension LibraryModel {
 
     /// Whether tags or names give the order of `files`. If not, the person has to confirm it:
     /// a wrong order still has the right total length.
-    func splitOrderIsKnown(_ files: [URL]) -> Bool {
+    func fileOrderIsKnown(_ files: [URL]) -> Bool {
         let byURL = Dictionary(tracks.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
         return ReleaseMatcher.orderIsKnown(files.map {
             byURL[$0] ?? LoadedTrack(url: $0, tags: TrackTags())

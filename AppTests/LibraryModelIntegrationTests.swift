@@ -1354,6 +1354,26 @@ private func audiobookSetup(
 }
 
 @MainActor
+@Test func bookLevelOnlyLeavesTrackAloneWhenNothingGivesTheOrder() async throws {
+    // Random names whose numbers are chance (#66).
+    let s = try await audiobookSetup(["qzx-90.mp3", "abc-40.mp3"])
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    let before = s.urls.map { TagStore.read(url: $0)?.tags.first(TagKey.track) }
+    let release = audiobookRelease(chapterTitles: ["One", "Two"], durationMs: s.fixtureMs + 60000)
+    let plan = ReleaseMatcher.plan(release: release, files: s.model.tracks)
+    #expect(plan.mode == .bookLevelOnly(.chaptersDoNotFit))
+    #expect(!s.model.fileOrderIsKnown(plan.orderedFiles))
+    s.model.applyReleaseMatch(plan, release: release, fields: .init(), cover: nil)
+    await s.model.saveChanges()
+    let tags = s.urls.map { TagStore.read(url: $0)?.tags }
+    #expect(tags.map { $0?.first(TagKey.album) } == ["Sample Title", "Sample Title"])
+    #expect(tags.map { $0?.first(TagKey.track) } == before)
+    await s.model.loadFiles(s.urls)
+    #expect(!s.model.fileOrderIsKnown(ReleaseMatcher.plan(release: release, files: s.model.tracks)
+            .orderedFiles))
+}
+
+@MainActor
 @Test func bookLevelOnlyWritesTrackOrderButNoTitles() async throws {
     let s = try await audiobookSetup(["book-01.mp3", "book-02.mp3"])
     defer { try? FileManager.default.removeItem(at: s.dir) }
@@ -1396,27 +1416,28 @@ private func audiobookSetup(
 }
 
 @MainActor
-@Test func bookLevelOnlyTrackFallsBackToPositionWithoutFilenameNumber() async throws {
+@Test func bookLevelOnlyTrackFallsBackToPositionWhenTrackTagsGiveTheOrder() async throws {
     let s = try await audiobookSetup(["alpha.mp3", "beta.mp3"])
     defer { try? FileManager.default.removeItem(at: s.dir) }
+    // No numbers in the names; Track tags with a gap, in the opposite order (#66).
+    for (url, track) in zip(s.urls, ["9", "5"]) {
+        try TagWriter.update(path: url.path, backup: nil) { file in
+            file.setValues([track], forKey: TagKey.track)
+        }
+    }
+    await s.model.loadFiles(s.urls)
     let release = audiobookRelease(chapterTitles: ["One", "Two"], durationMs: s.fixtureMs + 60000)
     let plan = ReleaseMatcher.plan(release: release, files: s.model.tracks)
     guard case .bookLevelOnly = plan.mode else {
         Issue.record("expected book-level plan, got \(plan.mode)"); return
     }
+    #expect(plan.orderedFiles == s.urls.reversed())
     s.model.applyReleaseMatch(plan, release: release, fields: .init(), cover: nil)
     await s.model.saveChanges()
-    for url in s.urls {
-        let i = try #require(plan.orderedFiles.firstIndex(of: url))
-        let t = try #require(TagStore.read(url: url)?.tags)
-        #expect(t.first(TagKey.track) == String(i + 1))
-        #expect(t.first(TagKey.title) == "Liner Sample")
-        #expect(t.first(TagKey.album) == "Sample Title")
-    }
-    #expect(Set(s.urls.compactMap { TagStore.read(url: $0)?.tags.first(TagKey.track) }) == [
-        "1",
-        "2",
-    ])
+    let tags = s.urls.map { TagStore.read(url: $0)?.tags }
+    #expect(tags.map { $0?.first(TagKey.track) } == ["2", "1"])
+    #expect(tags.map { $0?.first(TagKey.title) } == ["Liner Sample", "Liner Sample"])
+    #expect(tags.map { $0?.first(TagKey.album) } == ["Sample Title", "Sample Title"])
 }
 
 @MainActor
