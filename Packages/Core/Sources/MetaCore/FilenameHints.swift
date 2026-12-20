@@ -43,29 +43,29 @@ public enum FilenameHints {
         return numbers
     }
 
-    /// A search query for the files: the text their names share (see `filenameQuery`), or,
-    /// when that is only generic words and numbers (`track 01`, `Chapter12`, `01`), the name
-    /// of the folder they're in (see `folderQuery`). Nil if neither gives anything.
+    /// A search query for the files: the text their names share (see `sharedQuery`), or, when
+    /// they share nothing or only generic words and numbers (`track 01`, `Chapter12`, `01`),
+    /// the name of the folder they're in (see `folderQuery`). If that says nothing either,
+    /// the shared text, else the first file's name. Nil if none of them gives anything.
     public static func searchQuery(from urls: [URL]) -> String? {
-        let fromNames = filenameQuery(urls)
-        if let fromNames, !isGeneric(fromNames) { return fromNames }
-        return folderQuery(urls) ?? fromNames
+        guard let first = urls.first else { return nil }
+        let shared = sharedQuery(urls)
+        // Under 3 characters is chance, not a title, unless it is one file's whole name ("It").
+        let namesAgree = urls.count == 1 || shared.count >= 3
+        if namesAgree, !isGeneric(shared) { return shared }
+        if let folder = folderQuery(urls) { return folder }
+        let query = namesAgree ? shared : cleanedQuery(first.deletingPathExtension().lastPathComponent)
+        return query.isEmpty ? nil : query
     }
 
     /// The longest common prefix of the URLs' stems, with trailing separators and a
     /// `-NN`/`_NN`/` NN` suffix removed, `-`/`_` turned into spaces and whitespace
-    /// collapsed. When the common part is shorter than 3 characters (mixed names), the
-    /// first URL's stem is used instead. Nil if nothing is left.
-    private static func filenameQuery(_ urls: [URL]) -> String? {
-        guard let first = urls.first else { return nil }
+    /// collapsed. Empty if nothing is left.
+    private static func sharedQuery(_ urls: [URL]) -> String {
         let stems = urls.map { $0.deletingPathExtension().lastPathComponent }
-        var common = stems[0]
+        guard var common = stems.first else { return "" }
         for stem in stems.dropFirst() { common = commonPrefix(common, stem) }
-        var query = cleanedQuery(String(common))
-        if query.count < 3 {
-            query = cleanedQuery(first.deletingPathExtension().lastPathComponent)
-        }
-        return query.isEmpty ? nil : query
+        return cleanedQuery(common)
     }
 
     /// Words that say nothing about which book or album the files are.

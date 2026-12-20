@@ -8,7 +8,7 @@ Needs internet (Audible US catalog). Work on a copy of the sample audiobook fold
 2. In Liner, open the copy as a folder (File > Open).
 3. Select all files (Cmd+A).
 4. Click "Get Tags" in the toolbar.
-5. Expect: the query is prefilled from the filenames (when the files have no Artist or Album tags, else from them; from the folder name when the filenames are generic like `track 01`), the search has already run, and the results list is showing under the source picker and search box.
+5. Expect: the query is prefilled from the filenames (when the files have no Artist or Album tags, else from them; from the folder name when the filenames are generic like `track 01` or have nothing in common), the search has already run, and the results list is showing under the source picker and search box.
 6. If the source isn't "Audible", choose it in the picker: the results reload for Audible, and the search field placeholder reads "Book title or author". Pick the first result.
 7. Check the preview. Expect: 27 rows, each with a ticked checkbox, a file name, the chapter title, and a "mm:ss / mm:ss" length pair with matching lengths. No orange warning icons. The field row shows "Narrator → Composer" and no "Disc".
 8. Click "Apply", then press Cmd+S to save.
