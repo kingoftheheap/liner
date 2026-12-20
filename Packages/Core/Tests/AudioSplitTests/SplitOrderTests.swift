@@ -78,7 +78,7 @@ private func permutations(_ items: [Int]) -> [[Int]] {
 
 @Test func onlyAClearWinnerIsSuggested() {
     #expect(SplitOrder.isClear(best: 0.11, next: 1.91))
-    #expect(SplitOrder.isClear(best: 0.4, next: nil))
+    #expect(!SplitOrder.isClear(best: 0.4, next: nil)) // only one valid order
     #expect(!SplitOrder.isClear(best: 1.6, next: 4)) // too uneven
     #expect(!SplitOrder.isClear(best: 0.5, next: 0.9)) // two close orders
     #expect(SplitOrder.isClear(best: 1.5, next: 2.0)) // limits included
@@ -89,6 +89,16 @@ private func permutations(_ items: [Int]) -> [[Int]] {
     #expect(try SplitOrder.suggest(files: [files[0]], chapters: Book.chapters) == nil)
     let missing = (0 ..< 9).map { URL(fileURLWithPath: "/nonexistent/Part \($0).mp3") }
     #expect(try SplitOrder.suggest(files: missing, chapters: Book.chapters) == nil)
+}
+
+@Test func fewerThanThreeCutsGiveNoSuggestion() throws {
+    let files = try Book.files("mono")
+    let pair = Array(files.prefix(2))
+    let total = try pair.map(SplitSource.init).reduce(0) { $0 + $1.seconds }
+    let half = Int(total * 500)
+    let chapters = [SplitChapter(title: "A", lengthMs: half),
+                    SplitChapter(title: "B", lengthMs: half)]
+    #expect(try SplitOrder.suggest(files: pair, chapters: chapters) == nil)
 }
 
 @Test func filesThatCannotBeSplitAreRefusedTheSameWay() throws {

@@ -14,7 +14,7 @@
 
 - Suggest only when the order is unknown (`fileOrderIsKnown(files) == false`) and there are 2 to 8 files (`SplitOrder.maxFiles = 8`).
 - An order where any cut finds no pause is out.
-- Suggest only if the best spread is at most 1.5 s (`SplitOrder.maxSpread = 1.5`) and the next order's spread is at least 0.5 s larger (`SplitOrder.minGap = 0.5`), or no other order is valid.
+- Suggest only if the best spread is at most 1.5 s (`SplitOrder.maxSpread = 1.5`) and the next order's spread is at least 0.5 s larger (`SplitOrder.minGap = 0.5`), with at least 3 chapter cuts and a second valid order.
 - The result must equal trying every order (exact search, not a heuristic).
 - "This order is right" must still be ticked before Split. Get Tags and Track tags are unchanged.
 - UI text through the String Catalog; run `make strings` after UI text changes. No book titles in tests, docs or commits.
@@ -64,7 +64,7 @@ func scrambledPartsGiveBackTheirOrder(kind: String) throws {
 
 @Test func onlyAClearWinnerIsSuggested() {
     #expect(SplitOrder.isClear(best: 0.11, next: 1.91))
-    #expect(SplitOrder.isClear(best: 0.4, next: nil))
+    #expect(!SplitOrder.isClear(best: 0.4, next: nil))
     #expect(!SplitOrder.isClear(best: 1.6, next: 4))     // too uneven
     #expect(!SplitOrder.isClear(best: 0.5, next: 0.9))   // two close orders
     #expect(SplitOrder.isClear(best: 1.5, next: 2.0))    // limits included

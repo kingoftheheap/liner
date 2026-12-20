@@ -137,9 +137,11 @@ import Testing
         #expect(!s.model.fileOrderIsKnown(untagged.orderedFiles))
     }
 
-    /// Renames the parts to random names (parts 3, 1, 4, 2 in name order) and clears Track.
-    private func scramble(_ s: Setup) async throws -> [URL] {
-        let names = ["kuoemkqv", "ceqlsmek", "oisxtjbn", "rksufdkj"]
+    /// Renames the parts to random names (parts 1, 3, 4, 2 in name order) and clears Track.
+    private func scramble(_ s: Setup,
+                          names: [String] = ["kuoemkqv", "ceqlsmek", "oisxtjbn", "rksufdkj"])
+        async throws -> [URL]
+    {
         let parts = [2, 0, 3, 1]
         var renamed = [URL](repeating: s.files[0], count: 4)
         for (name, part) in zip(names, parts) {
@@ -172,6 +174,28 @@ import Testing
         let s = try await setUp("mono")
         defer { try? FileManager.default.removeItem(at: s.dir) }
         let suggested = try await s.model.suggestSplitOrder(s.release, files: s.files) { _ in }
+        #expect(suggested == nil)
+    }
+
+    @Test func unsavedEditsRefuseTheSuggestion() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        _ = try await scramble(s)
+        let files = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+            .orderedFiles
+        s.model.setField(TagKey.title, value: "Changed", targets: [files[0]])
+        #expect(s.model.canSave)
+        await #expect(throws: SplitRefusal.unsavedEdits) {
+            _ = try await s.model.suggestSplitOrder(s.release, files: files) { _ in }
+        }
+    }
+
+    @Test func namesEndingInDifferentNumbersGetNoSuggestion() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let renamed = try await scramble(s, names: ["a3", "b1", "c4", "d2"])
+        let scrambled = Array(renamed.reversed()) // 4, 3, 2, 1 by their numbers
+        let suggested = try await s.model.suggestSplitOrder(s.release, files: scrambled) { _ in }
         #expect(suggested == nil)
     }
 

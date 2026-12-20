@@ -142,7 +142,7 @@ For an audiobook whose files end partway through chapters. Design: `docs/superpo
 | SPL-01 | Cut an audiobook's files into one new file per listed chapter by copying the compressed audio unchanged (no re-encoding). MP3 and AAC-LC (M4A/M4B). | Should |
 | SPL-02 | Take the cut points from the source's chapter list. Refuse when the files' total length differs from the list's by more than 5 seconds. | Must |
 | SPL-03 | Move each cut to a pause near its listed time, and mark cuts that have no clear pause. | Must |
-| SPL-04 | Preview the file order, the new files, and their start times before anything is written. Give the reason when a split isn't possible. When neither Track tags nor numbered file names give the order, warn and ask for it to be confirmed. When they don't, and the files are 2 to 8 long parts, suggest the order in which the chapter cuts move most evenly, still to be confirmed (#68). | Must |
+| SPL-04 | Preview the file order, the new files, and their start times before anything is written. Give the reason when a split isn't possible. When neither Track tags nor numbered file names give the order, warn and ask for it to be confirmed. Then, for 2 to 8 long parts, suggest the order in which the chapter cuts move most evenly, still to be confirmed (#68). | Must |
 | SPL-05 | Never change the originals. Write to a new folder that appears only when complete; a failure, cancel or quit leaves nothing behind. | Must |
 | SPL-06 | Give the new files chapter titles, track numbers, book details and a cover. | Must |
 

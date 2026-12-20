@@ -181,10 +181,10 @@ struct SplitChaptersView: View {
             do {
                 if !orderIsKnown {
                     isSuggesting = true
+                    defer { isSuggesting = false }
                     let result = try await model.suggestSplitOrder(release, files: files) { value in
                         Task { @MainActor in progress = value }
                     }
-                    isSuggesting = false
                     order = result ?? files
                     suggested = result != nil
                     progress = 0

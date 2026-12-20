@@ -53,7 +53,8 @@ order, nothing changes.
 2. Each cut's move = found pause minus listed time. Spread = largest move minus smallest.
 3. An order where any cut finds no pause is out.
 4. The order with the smallest spread is suggested if **its spread is at most 1.5 s** and
-   **the next order's is at least 0.5 s larger**. Otherwise no suggestion. (Both thresholds are
+   **the next order's is at least 0.5 s larger**, there are at least 3 chapter cuts, and a second
+   valid order exists. Otherwise no suggestion. (Both thresholds are
    my call from the numbers above: right orders were at most 0.91 s, gaps at least 0.83 s.)
 5. Searching every order is too slow past 6 parts (7 parts took minutes). What a window holds
    depends only on which files come before it and which file it falls in, so loudness and

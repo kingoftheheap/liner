@@ -11,15 +11,19 @@ public enum SplitOrder {
     static let maxSpread = 1.5
     /// The next best order must be at least this many seconds worse.
     static let minGap = 0.5
+    /// With fewer chapter cuts than this, too many orders fit by chance.
+    static let minCuts = 3
 
     /// The files in the order that fits the chapter list clearly better than any other, or
-    /// nil when there are fewer than 2 or more than `maxFiles` files or no order clearly wins.
+    /// nil when there are fewer than 2 or more than `maxFiles` files, fewer than `minCuts`
+    /// chapter cuts, only one valid order, or no order clearly wins.
     /// Throws what `ChapterSplitter.plan` throws, and `CancellationError` when cancelled.
     public static func suggest(files: [URL], chapters: [SplitChapter], introMs: Int = 0,
                                outroMs: Int = 0,
                                progress: @Sendable (Double) -> Void = { _ in }) throws -> [URL]?
     {
-        guard (2 ... maxFiles).contains(files.count) else { return nil }
+        guard (2 ... maxFiles).contains(files.count),
+              chapters.count - 1 >= minCuts else { return nil }
         let sources = try files.map(SplitSource.init)
         guard let first = sources.first else { return nil }
         guard sources.allSatisfy({ $0.matches(first) }) else { throw SplitError.mixedFormats }
@@ -34,10 +38,10 @@ public enum SplitOrder {
         return best.order.map { files[$0] }
     }
 
-    /// Whether the best spread is small enough and the next one far enough behind.
+    /// Whether the best spread is small enough and the next one far enough behind. With no
+    /// next order there is nothing to compare against, so it is not clear.
     static func isClear(best: Double, next: Double?) -> Bool {
-        guard best <= maxSpread else { return false }
-        guard let next else { return true }
+        guard best <= maxSpread, let next else { return false }
         return next - best >= minGap
     }
 
