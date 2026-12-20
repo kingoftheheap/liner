@@ -9,6 +9,8 @@ public struct MatchPair: Sendable, Equatable {
     /// Whether the file's duration fits the chapter's (duration path only;
     /// nil when the pair came from track numbers or list order).
     public let fits: Bool?
+    /// Matched by length alone while another file or chapter is almost as close.
+    public var isAmbiguous = false
 }
 
 /// How a `MatchPlan` was produced.
@@ -19,6 +21,9 @@ public enum MatchMode: Sendable, Equatable {
     case byDuration
     /// Each file holds a run of consecutive chapters, found by duration.
     case byChapterGroups
+    /// Each file paired with the chapter of its own length, whatever the files' order, because
+    /// neither tags nor names give one.
+    case byLength
     /// No per-file chapter pairs; only book-level tags apply.
     case bookLevelOnly(BookLevelReason)
 }
@@ -72,6 +77,9 @@ public enum ReleaseMatcher {
     /// (e.g. 400 files that fit nothing) keeps its one-to-one pairs there instead
     /// of taking seconds. A 100 × 100 gap takes about 0.3 s in a debug build.
     static let maxRunSearchGapCells = 10000
+    /// Matching by length alone: another file or chapter this much further off (or less) could
+    /// be the right one.
+    static let ambiguousMarginMs = 2000
 
     public static func plan(release: SourceRelease, files: [LoadedTrack]) -> MatchPlan {
         plan(release: release, files: files, allowMergedRuns: true)
@@ -200,6 +208,7 @@ public enum ReleaseMatcher {
     /// long parts holding several consecutive chapters each, in which case each
     /// file is titled from its chapter group (`byChapterGroups`); otherwise the
     /// chapters don't describe these files and the plan is book-level only.
+    /// When nothing gives the files' order, they may be matched by length alone (`lengthPlan`).
     private static func durationPlan(
         release: SourceRelease,
         files: [LoadedTrack],
@@ -226,10 +235,20 @@ public enum ReleaseMatcher {
         let fitted = oneToOne.map { lengths.fits($0.file, $0.chapters) }
         // The one-to-one test counts only the one-to-one pairs, as before #39, so
         // a folder of long parts still goes to the chapter-group partition below.
-        let singleFitCount = fitted.filter(\.self).count
+        let alignsInOrder = fitted.filter(\.self).count * 2 >= files.count
+        // Runs are searched only for a folder that passed the one-to-one test.
+        let pairing = allowMergedRuns && alignsInOrder
+            ? withMergedRuns(oneToOne, fitted: fitted, lengths: lengths)
+            : oneToOne
+
+        if trackKeys(ordered) == nil, !FilenameHints.namesMostlyCountUp(ordered.map(\.url)),
+           let plan = lengthPlan(ordered, chapters: chapters, lengths: lengths, inOrder: pairing)
+        {
+            return plan
+        }
 
         let orderedFiles = ordered.map(\.url)
-        if singleFitCount * 2 < files.count {
+        if !alignsInOrder {
             if files.count >= 2, files.count < chapters.count,
                let groups = groupChapters(fileMs: fileMs, expectedMs: expected)
             {
@@ -265,11 +284,6 @@ public enum ReleaseMatcher {
                 orderedFiles: orderedFiles
             )
         }
-        // Runs are searched only for a folder that passed the one-to-one test.
-        let pairing = allowMergedRuns
-            ? withMergedRuns(oneToOne, fitted: fitted, lengths: lengths)
-            : oneToOne
-
         var pairs: [MatchPair] = []
         for (fileIndex, run) in pairing {
             if run.count == 1 {
@@ -313,6 +327,68 @@ public enum ReleaseMatcher {
             unmatchedTracks: unmatchedTracks,
             mode: .byDuration,
             orderedFiles: orderedFiles
+        )
+    }
+
+    /// Pairs each file with the chapter of its own length, closest pairs first, whatever the
+    /// files' order. With no order to back a pair up, it must be within 10% of the chapter
+    /// (at least 1 s, at most `fitToleranceMs`), and is marked ambiguous when another file or
+    /// chapter is within `ambiguousMarginMs` of being as close. Nil unless more than half the
+    /// files pair, or when `inOrder` (the alignment in name order) explains more files or is
+    /// the same.
+    private static func lengthPlan(
+        _ files: [LoadedTrack],
+        chapters: [SourceTrack],
+        lengths: Lengths,
+        inOrder: [(file: Int, chapters: Range<Int>)]
+    ) -> MatchPlan? {
+        func error(_ file: Int, _ chapter: Int) -> Int {
+            lengths.error(file, chapter ..< chapter + 1)
+        }
+        func isClose(_ file: Int, _ run: Range<Int>) -> Bool {
+            let allowed = min(fitToleranceMs, max(1000, Double(lengths.expected(run)) * 0.1))
+            return Double(lengths.error(file, run)) <= allowed
+        }
+        var candidates: [(error: Int, file: Int, chapter: Int)] = []
+        for file in files.indices {
+            for chapter in chapters.indices where isClose(file, chapter ..< chapter + 1) {
+                candidates.append((error(file, chapter), file, chapter))
+            }
+        }
+        var chapterOfFile: [Int: Int] = [:], fileOfChapter: [Int: Int] = [:]
+        for pair in candidates.sorted(by: { $0 < $1 })
+            where chapterOfFile[pair.file] == nil && fileOfChapter[pair.chapter] == nil
+        {
+            chapterOfFile[pair.file] = pair.chapter
+            fileOfChapter[pair.chapter] = pair.file
+        }
+        func isAmbiguous(_ file: Int, _ chapter: Int) -> Bool {
+            let limit = error(file, chapter) + ambiguousMarginMs
+            return chapters.indices.contains { $0 != chapter && error(file, $0) <= limit }
+                || files.indices.contains { $0 != file && error($0, chapter) <= limit }
+        }
+
+        let pairs = fileOfChapter.sorted { $0.key < $1.key }.map { chapter, file in
+            let ambiguous = isAmbiguous(file, chapter)
+            return MatchPair(fileURL: files[file].url, track: chapters[chapter],
+                             confidence: ambiguous ? 0.5 : 1.0, fits: true, isAmbiguous: ambiguous)
+        }
+        let closeInOrder = inOrder.filter { isClose($0.file, $0.chapters) }
+        guard pairs.count * 2 > files.count, pairs.count >= closeInOrder.count else { return nil }
+        let isSameAsInOrder = closeInOrder.count == pairs.count && closeInOrder.allSatisfy {
+            $0.chapters == $0.chapters.lowerBound ..< $0.chapters.lowerBound + 1
+                && chapterOfFile[$0.file] == $0.chapters.lowerBound
+        }
+        if isSameAsInOrder, !pairs.contains(where: \.isAmbiguous) { return nil }
+
+        let unmatchedFiles = files.indices.filter { chapterOfFile[$0] == nil }.map { files[$0].url }
+        return MatchPlan(
+            pairs: pairs,
+            unmatchedFiles: unmatchedFiles,
+            unmatchedTracks: chapters.indices.filter { fileOfChapter[$0] == nil }
+                .map { chapters[$0] },
+            mode: .byLength,
+            orderedFiles: pairs.map(\.fileURL) + unmatchedFiles
         )
     }
 

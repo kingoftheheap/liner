@@ -1329,6 +1329,31 @@ private func audiobookSetup(
 }
 
 @MainActor
+@Test func filesMatchedByLengthGetTheirChaptersTitleAndNumber() async throws {
+    // The names' own numbers are chance and contradict the chapters.
+    let s = try await audiobookSetup(["qzx-90.mp3", "abc-40.mp3"])
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    let release = SourceRelease(
+        id: "b", title: "Sample Title", artist: "Author Name", date: nil,
+        tracks: [("One", 60000), ("Two", 30000)].enumerated().map {
+            SourceTrack(position: $0.offset + 1, title: $0.element.0, artist: nil, discNumber: 1,
+                        durationMs: $0.element.1)
+        },
+        coverArtAvailable: false, isAudiobook: true
+    )
+    let plan = ReleaseMatcher.plan(release: release, files: zip(s.urls, [60000, 30000]).map {
+        LoadedTrack(url: $0, tags: TrackTags(), durationMs: $1)
+    })
+    #expect(plan.mode == .byLength)
+    #expect(!LibraryModel.canSplit(release, plan: plan)) // already one file per chapter
+    s.model.applyReleaseMatch(plan, release: release, fields: .init(), cover: nil)
+    await s.model.saveChanges()
+    let tags = s.urls.map { TagStore.read(url: $0)?.tags }
+    #expect(tags.map { $0?.first(TagKey.title) } == ["One", "Two"])
+    #expect(tags.map { $0?.first(TagKey.track) } == ["1", "2"])
+}
+
+@MainActor
 @Test func bookLevelOnlyWritesTrackOrderButNoTitles() async throws {
     let s = try await audiobookSetup(["book-01.mp3", "book-02.mp3"])
     defer { try? FileManager.default.removeItem(at: s.dir) }

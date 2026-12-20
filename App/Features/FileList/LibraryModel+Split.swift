@@ -11,7 +11,7 @@ extension LibraryModel {
     static func canSplit(_ release: SourceRelease, plan: MatchPlan) -> Bool {
         guard release.isAudiobook, !plan.orderedFiles.isEmpty, release.tracks.count > 1,
               release.tracks.allSatisfy({ $0.durationMs != nil }) else { return false }
-        let oneToOne = plan.mode == .byDuration && plan.unmatchedFiles.isEmpty
+        let oneToOne = [.byDuration, .byLength].contains(plan.mode) && plan.unmatchedFiles.isEmpty
             && plan.unmatchedTracks.isEmpty && plan.pairs.count == release.tracks.count
             && plan.pairs.allSatisfy { $0.fits != false }
         return !oneToOne

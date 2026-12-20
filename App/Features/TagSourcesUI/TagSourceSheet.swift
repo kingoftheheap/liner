@@ -277,7 +277,8 @@ struct TagSourceSheet: View {
                     files: model.actionTargets
                 )
                 plan = newPlan
-                includedFiles = Set(newPlan.pairs.filter { $0.fits != false }.map(\.fileURL))
+                includedFiles = Set(newPlan.pairs
+                    .filter { $0.fits != false && !$0.isAmbiguous }.map(\.fileURL))
                 phase = .preview
             } catch is CancellationError {
                 isLoading = false
@@ -341,6 +342,13 @@ struct TagSourceSheet: View {
                                         Image(systemName: "exclamationmark.triangle")
                                             .foregroundStyle(.orange)
                                             .help("Length doesn't match this chapter")
+                                    }
+                                    if pair.isAmbiguous {
+                                        Image(systemName: "exclamationmark.triangle")
+                                            .foregroundStyle(.orange)
+                                            .help(
+                                                "Another file or chapter has almost the same length. Listen to this file, then tick it if the chapter is right."
+                                            )
                                     }
                                     if pair.fits == nil, pair.confidence < 0.6 {
                                         Image(systemName: "exclamationmark.triangle")
@@ -478,6 +486,10 @@ struct TagSourceSheet: View {
             )
         case .byChapterGroups:
             String(localized: "Each file holds several chapters.")
+        case .byLength:
+            String(
+                localized: "The file names don't give an order, so each file was matched to the chapter of the same length."
+            )
         case .byTagsOrOrder, .byDuration:
             nil
         }
@@ -491,6 +503,9 @@ struct TagSourceSheet: View {
             String(localized: "\(pair.fileURL.lastPathComponent), becomes \(pair.track.title)")
         if pair.fits == false {
             label += ", " + String(localized: "Length doesn't match this chapter")
+        } else if pair.isAmbiguous {
+            label += ", " +
+                String(localized: "Another file or chapter has almost the same length")
         } else if pair.fits == nil, pair.confidence < 0.6 {
             label += ", " + String(localized: "Low-confidence match")
         }
@@ -504,7 +519,7 @@ struct TagSourceSheet: View {
     }
 
     private func showsLengths(_ mode: MatchMode) -> Bool {
-        mode == .byDuration || mode == .byChapterGroups
+        mode == .byDuration || mode == .byLength || mode == .byChapterGroups
     }
 
     private func canApply(_ plan: MatchPlan) -> Bool {
