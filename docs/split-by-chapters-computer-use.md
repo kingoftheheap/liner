@@ -64,13 +64,19 @@ E1. Open a folder holding all but one of the book's files. Get Tags, pick the bo
 
 | Check | Result | Notes |
 |-------|--------|-------|
-| A1 | Not run | |
-| B1 | Not run | |
-| B2 | Not run | |
-| C1 | Not run | |
-| D1 | Not run | |
-| D2 | Not run | |
-| D3 | Not run | |
-| E1 | Not run | |
+| A1 | PASS | Opened `ManualTest/split/book` (6 part files; **Include subfolders unticked**). Get Tags: the source was already Audible, the search was prefilled, and there was one result, which I picked. The warning "These files don't line up with the book's chapters — only book details and track order will be written." is red with a triangle, and **Split by chapters…** is directly under it. |
+| B1 | PASS (progress bar not seen) | The list appeared within 0.5 s, so I didn't catch a progress bar. "Joining, in this order:" names the 6 originals in order, 01→06. Columns: New file, Moved, Starts, Length. 7 rows, `01 Chapter 1.mp3`…`07 Chapter 7.mp3`; 01 starts at 0:00. Moved −1.3 to −1.6 s at each join. Below: "6 files → 7 files in “… – Chapters”", **Change…**, and "Originals are not changed. Listen to the start of a few new files before deleting them." |
+| B2 | PASS | Back returned to the match preview (red warning, button). Split by chapters… showed the identical list. |
+| C1 | Too fast | The progress bar ("Writing the new files…") was visible at 0.4 s, but the split finished (about 2 s for 207 MB) before my Cancel click landed; the status read "Made 7 files…". No `.liner-split-…` folder was left. I deleted the "– Chapters" folder, as the runbook says, before D1. |
+| D1 | PASS | Split again and let it finish. The sheet closed, the list showed the 7 new files **all selected**, and the status bar read "Made 7 files in “<Book> – Chapters”". Titles Chapter 1–7, tracks 1–7, album, artist and cover were filled in; Save was dimmed, with no • marks. ffprobe on disk: every file has title, track, album, artist and an embedded cover (mjpeg), and the durations match the preview (3191.95 s = 53:11, …, 2765.79 s = 46:05). |
+| D2 | PASS | `(cd book && sha1sum *) | diff - before.txt` printed nothing. `sha1sum` was used, which has the same output as `shasum`. |
+| D3 | Partly done, PASS so far | By ear, by the user on 2026-12-20: file 01 opens with the publisher's introduction and the title, as the book does, and file 02 opens at Chapter 2. The other files were not reported. Measured for all files: the peak level of the first and last 0.25 s of every new file is −58 dB or quieter (file 01's start −90 dB, file 07's end −84 dB), so every cut falls in near-silence rather than speech. No row showed "No clear pause" or "No pause found". |
+| E1 | PASS | Opened `ManualTest/split/short` (files 01–05 only), Get Tags, picked the book, Split by chapters…. The message read "These files are 1:12:43 shorter than the chapter list. They may be a different edition, or a file may be missing." (orange, with a triangle), and **Split** was dimmed. I clicked Cancel. |
+
+Run by Claude with computer use on 2026-12-18, about 19:37–19:40, against the running debug Liner. Setup done by Claude: copied the 6 top-level part files (not the `chapters/` subfolder) from the user's audiobook folder into `ManualTest/split/book`, copied 01–05 into `ManualTest/split/short` for E1, and wrote `before.txt`. The copies' SHA-1 sums match the originals. Left in place for review: `book/`, `short/`, `before.txt`, and the "– Chapters" folder from D1.
+
+**Notes for the developer:**
+- **Chapter count.** Audible gave 7 chapters (`Chapter 1`–`Chapter 7`, the first 53:11 long). The user's own chapter folder has 8 files, starting with `01. Introduction`. Audible's list has no separate entry for the introduction, so it stays at the start of `01 Chapter 1.mp3` (heard by the user on 2026-12-20).
+- **The folder name** replaces `:` in the book title with `_`. That's fine for the file system; just noting it.
 
 Earlier: on 2026-12-18 the user ran the test version on one real audiobook and reported that the red warning looked right and the split worked. The checks above were not recorded one by one.
