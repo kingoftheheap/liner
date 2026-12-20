@@ -43,6 +43,21 @@ public enum FilenameHints {
         return numbers
     }
 
+    /// True if the names number the files 1 by 1 in the given order ("book-01", "book-02";
+    /// "CD1/Track 9", "CD2/Track 1"), so the order is the names' and not chance.
+    public static func namesCountUp(_ urls: [URL]) -> Bool {
+        let numbers = urls.map { url in
+            url.deletingPathExtension().path.split(whereSeparator: { !("0" ... "9").contains($0) })
+                .map { Int($0) }
+        }
+        return zip(numbers, numbers.dropFirst()).allSatisfy { a, b in
+            guard let (old, new) = zip(a, b).first(where: { $0 != $1 }), let old, let new else {
+                return false
+            }
+            return new == old + 1
+        }
+    }
+
     /// A search query for the files: the text their names share (see `sharedQuery`), or, when
     /// they share nothing or only generic words and numbers (`track 01`, `Chapter12`, `01`),
     /// the name of the folder they're in (see `folderQuery`). If that says nothing either,

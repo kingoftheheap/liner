@@ -19,6 +19,8 @@ struct SplitChaptersView: View {
     @State private var progress = 0.0
     @State private var isSplitting = false
     @State private var work: Task<Void, Never>?
+    @State private var orderIsKnown = true
+    @State private var orderConfirmed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,8 +31,22 @@ struct SplitChaptersView: View {
             Text(
                 "Joining, in this order: \(files.map(\.lastPathComponent).joined(separator: ", "))"
             )
-            .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+            .font(.caption).foregroundStyle(.secondary)
+            .lineLimit(orderIsKnown ? 3 : 8)
             .help(files.map(\.lastPathComponent).joined(separator: "\n"))
+
+            if !orderIsKnown, plan != nil {
+                Label(
+                    "The file names and Track tags don't give an order, so these are sorted by name. In the wrong order, every chapter would be cut in the wrong place.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.callout).foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                Toggle("This order is right", isOn: $orderConfirmed).disabled(isSplitting)
+                    .help(
+                        "If it isn't, go back, cancel, and number the files in the Track field first."
+                    )
+            }
 
             if let errorText {
                 Label(errorText, systemImage: "exclamationmark.triangle")
@@ -126,11 +142,12 @@ struct SplitChaptersView: View {
                 .keyboardShortcut(.cancelAction)
             Button("Split", action: split)
                 .keyboardShortcut(.defaultAction)
-                .disabled(plan == nil || isSplitting)
+                .disabled(plan == nil || isSplitting || !(orderIsKnown || orderConfirmed))
         }
     }
 
     private func findCuts() {
+        orderIsKnown = model.splitOrderIsKnown(files)
         folder = LibraryModel.splitFolder(for: release, files: files)
         work = Task {
             do {

@@ -46,15 +46,16 @@ public struct SplitSource: Sendable, Equatable {
             self.format = .aac
         default: throw SplitError.unsupportedFormat(name)
         }
-        guard format.mSampleRate > 0, format.mFramesPerPacket > 0, file.packetCount > 0 else {
+        guard format.mSampleRate > 0, format.mFramesPerPacket > 0 else {
             throw SplitError.unreadable(name)
         }
+        let count = self.format == .mp3 ? try file.countPackets() : file.packetCount
         let table = file.packetTable
         let perPacket = Int(format.mFramesPerPacket)
         let priming = max(0, Int(table?.mPrimingFrames ?? 0))
         let remainder = max(0, Int(table?.mRemainderFrames ?? 0))
         let first = Int64(priming / perPacket)
-        let end = file.packetCount - Int64(remainder / perPacket)
+        let end = count - Int64(remainder / perPacket)
         guard first < end else { throw SplitError.unreadable(name) }
         self.url = url
         sampleRate = format.mSampleRate
@@ -129,6 +130,8 @@ final class AudioFile {
         property(kAudioFilePropertyDataFormat, AudioStreamBasicDescription()) ?? .init()
     }
 
+    /// For a constant-bitrate MP3 this is worked out from the file's size and can be one off;
+    /// see `countPackets`.
     var packetCount: Int64 {
         Int64(clamping: property(kAudioFilePropertyAudioDataPacketCount, UInt64(0)) ?? 0)
     }
@@ -150,6 +153,26 @@ final class AudioFile {
         // The size asked for first can be larger than the list; the call above corrects it.
         let used = Int(size) / MemoryLayout<AudioFormatListItem>.stride
         return items.prefix(used).contains { $0.mASBD.mFormatID != kAudioFormatMPEG4AAC }
+    }
+
+    /// The exact number of packets, found by reading to the end.
+    func countPackets() throws -> Int64 {
+        let batch: UInt32 = 512, capacity: UInt32 = 2 << 20
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: Int(capacity), alignment: 16)
+        defer { buffer.deallocate() }
+        var sizes = [AudioStreamPacketDescription](repeating: .init(), count: Int(batch))
+        var total: Int64 = 0
+        while true {
+            try Task.checkCancellation()
+            var count = batch, bytes = capacity
+            let status = AudioFileReadPacketData(id, false, &bytes, &sizes, total, &count,
+                                                 buffer.baseAddress)
+            guard status == noErr || status == kAudioFileEndOfFileError else {
+                throw SplitError.unreadable("audio data")
+            }
+            if count == 0 { return total }
+            total += Int64(count)
+        }
     }
 
     /// Calls `body` with the bytes and sizes of the packets in `range`, in batches.

@@ -103,6 +103,25 @@ struct FilenameHintsTests {
         #expect(FilenameHints.uniqueTrailingNumbers(urls(["/a/b-1949.mp3", "/a/b-2.mp3"]))?.count == 2)
     }
 
+    @Test func namesCountUpOnlyWhenNumberedInOrder() {
+        func up(_ paths: [String]) -> Bool {
+            FilenameHints.namesCountUp(paths.map { URL(fileURLWithPath: $0) })
+        }
+        #expect(up(["/b/book-01.mp3", "/b/book-02.mp3", "/b/book-03.mp3"]))
+        #expect(up(["/b/01. Opening.mp3", "/b/02. One.mp3"]))
+        #expect(up(["/b/1984 part 1 of 2.mp3", "/b/1984 part 2 of 2.mp3"]))
+        #expect(up(["/b/CD1/Track 01.mp3", "/b/CD1/Track 02.mp3", "/b/CD2/Track 01.mp3"]))
+        #expect(up(["/b/only.mp3"])) // one file has no order to get wrong
+
+        #expect(!up(["/b/ceqlsmek.mp3", "/b/kuoemkqv.mp3"]))
+        #expect(!up(["/b/29175530.mp3", "/b/66340218.mp3"])) // sorted, but not counting
+        #expect(!up(["/b/a7f.mp3", "/b/k2x.mp3"]))
+        #expect(!up(["/b/book-02.mp3", "/b/book-01.mp3"]))
+        #expect(!up(["/b/book-01.mp3", "/b/extra.mp3"]))
+        #expect(!up(["/b/book-01.mp3", "/b/copy-01.mp3"]))
+        #expect(!up(["/b/99999999999999999999.mp3", "/b/99999999999999999999 b.mp3"]))
+    }
+
     // MARK: Folder-name fallback
 
     private func query(_ paths: [String]) -> String? {

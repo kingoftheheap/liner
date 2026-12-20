@@ -664,6 +664,7 @@
     "ID3v2.3" : {},
     "ID3v2.4" : {},
     "Identity" : {},
+    "If it isn't, go back, cancel, and number the files in the Track field first." : {},
     "Ignore case" : {},
     "Image" : {},
     "Import" : {},
@@ -1036,6 +1037,7 @@
     "the file could not be opened" : {},
     "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)" : {},
     "The file is too large to be saved edits." : {},
+    "The file names and Track tags don't give an order, so these are sorted by name. In the wrong order, every chapter would be cut in the wrong place." : {},
     "The files differ in format, sample rate or channels." : {},
     "The network connection was lost." : {},
     "The pattern took too long and was stopped. Try a simpler one." : {},
@@ -1058,6 +1060,7 @@
     "This file has no backups yet. Liner makes one each time it saves or renames the file." : {},
     "This file has no backups. Backups are off in Settings ▸ Backups." : {},
     "this file type can't store the field %@, so nothing was saved. Remove or rename that field, then save again." : {},
+    "This order is right" : {},
     "Title" : {},
     "To" : {
       "comment" : "Label of a menu choosing the tag field to copy into."

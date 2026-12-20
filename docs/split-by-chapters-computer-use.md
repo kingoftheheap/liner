@@ -60,6 +60,9 @@ D3 (by ear). Play the first 10 seconds and the last 5 seconds of every new file.
 E1. Open a folder holding all but one of the book's files. Get Tags, pick the book, **Split by chapters…**.
 **Expect:** "These files are … shorter than the chapter list…" and the **Split** button is off.
 
+E2. Copy `book` to a folder named after the book, rename its files to random letters, and make sure they have no Track tags. Open it, Get Tags, pick the book, **Split by chapters…**.
+**Expect:** a red warning says the file names and Track tags don't give an order. **Split** is off until **This order is right** is ticked.
+
 ## Results
 
 | Check | Result | Notes |
@@ -72,6 +75,7 @@ E1. Open a folder holding all but one of the book's files. Get Tags, pick the bo
 | D2 | PASS | `(cd book && sha1sum *) | diff - before.txt` printed nothing. `sha1sum` was used, which has the same output as `shasum`. |
 | D3 | Partly done, PASS so far | By ear, by the user on 2026-12-20: file 01 opens with the publisher's introduction and the title, as the book does, and file 02 opens at Chapter 2. The other files were not reported. Measured for all files: the peak level of the first and last 0.25 s of every new file is −58 dB or quieter (file 01's start −90 dB, file 07's end −84 dB), so every cut falls in near-silence rather than speech. No row showed "No clear pause" or "No pause found". |
 | E1 | PASS | Opened `ManualTest/split/short` (files 01–05 only), Get Tags, picked the book, Split by chapters…. The message read "These files are 1:12:43 shorter than the chapter list. They may be a different edition, or a file may be missing." (orange, with a triangle), and **Split** was dimmed. I clicked Cancel. |
+| E2 | Not run | Added 2026-12-20 with the fix it checks. |
 
 Run by Claude with computer use on 2026-12-18, about 19:37–19:40, against the running debug Liner. Setup done by Claude: copied the 6 top-level part files (not the `chapters/` subfolder) from the user's audiobook folder into `ManualTest/split/book`, copied 01–05 into `ManualTest/split/short` for E1, and wrote `before.txt`. The copies' SHA-1 sums match the originals. Left in place for review: `book/`, `short/`, `before.txt`, and the "– Chapters" folder from D1.
 

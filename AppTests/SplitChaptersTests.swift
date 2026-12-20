@@ -109,6 +109,33 @@ import Testing
         }
     }
 
+    @Test func theOrderIsKnownFromTrackTags() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        // Random names, as in a folder whose files were renamed.
+        let names = ["kuoemkqv", "ceqlsmek", "oisxtjbn", "rksufdkj"]
+        let renamed = zip(s.files, names).map { file, name in
+            file.deletingLastPathComponent().appendingPathComponent("\(name).mp3")
+        }
+        for (old, new) in zip(s.files, renamed) {
+            try FileManager.default.moveItem(at: old, to: new)
+        }
+        await s.model.openFolder(renamed[0].deletingLastPathComponent())
+        let tagged = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+        #expect(tagged.orderedFiles.map(\.lastPathComponent) == names.map { "\($0).mp3" })
+        #expect(s.model.splitOrderIsKnown(tagged.orderedFiles))
+
+        for url in renamed {
+            try TagWriter.update(path: url.path, backup: nil) { file in
+                file.setValues([], forKey: TagKey.track)
+            }
+        }
+        await s.model.openFolder(renamed[0].deletingLastPathComponent())
+        let untagged = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+        #expect(untagged.orderedFiles.map(\.lastPathComponent) == names.sorted().map { "\($0).mp3" })
+        #expect(!s.model.splitOrderIsKnown(untagged.orderedFiles))
+    }
+
     @Test func splitIsOfferedOnlyForAudiobooksWithChapterLengths() async throws {
         let s = try await setUp("mono")
         defer { try? FileManager.default.removeItem(at: s.dir) }
