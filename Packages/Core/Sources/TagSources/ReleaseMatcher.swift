@@ -599,12 +599,7 @@ public enum ReleaseMatcher {
     /// counts as 1); else by trailing filename number if every file has one and
     /// they are all distinct; else by path in natural order (`CD2` before `CD10`).
     private static func durationOrder(_ files: [LoadedTrack]) -> [LoadedTrack] {
-        let keys = files.compactMap { file in
-            trackNumber(of: file).map { (disc: discNumber(of: file), track: $0) }
-        }
-        if keys.count == files.count,
-           Set(keys.map { [$0.disc, $0.track] }).count == files.count
-        {
+        if let keys = trackKeys(files) {
             return zip(files, keys)
                 .sorted { ($0.1.disc, $0.1.track) < ($1.1.disc, $1.1.track) }
                 .map(\.0)
@@ -615,6 +610,22 @@ public enum ReleaseMatcher {
         return files.sorted {
             $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending
         }
+    }
+
+    /// Each file's (disc, track) tags, if every file has a track and no two are equal.
+    private static func trackKeys(_ files: [LoadedTrack]) -> [(disc: Int, track: Int)]? {
+        let keys = files.compactMap { file in
+            trackNumber(of: file).map { (disc: discNumber(of: file), track: $0) }
+        }
+        guard keys.count == files.count,
+              Set(keys.map { [$0.disc, $0.track] }).count == files.count else { return nil }
+        return keys
+    }
+
+    /// Whether Track tags or numbered names give the files' order. If not, `plan` sorted them
+    /// by name only, which says nothing about a book's order.
+    public static func orderIsKnown(_ ordered: [LoadedTrack]) -> Bool {
+        trackKeys(ordered) != nil || FilenameHints.namesCountUp(ordered.map(\.url))
     }
 
     private static func trackNumber(of file: LoadedTrack) -> Int? {

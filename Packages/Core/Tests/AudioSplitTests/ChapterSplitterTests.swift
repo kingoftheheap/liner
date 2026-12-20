@@ -117,6 +117,39 @@ func newFilesHoldTheOriginalAudio(kind: String, late: Int) throws {
     }
 }
 
+/// A silent constant-bitrate MP3 (64 kbit/s, 44.1 kHz). Its frames are 208 or 209 bytes, so
+/// their number can't be worked out exactly from the file's size.
+private func silentMP3(frames: Int) -> Data {
+    var data = Data()
+    for frame in 1 ... frames {
+        let size = frame * 144 * 64000 / 44100 - (frame - 1) * 144 * 64000 / 44100
+        data += [0xFF, 0xFB, size == 209 ? 0x52 : 0x50, 0x64]
+        data += [UInt8](repeating: 0, count: size - 4)
+    }
+    return data
+}
+
+@Test func constantBitrateFilesOfAnyLengthPassTheCheck() throws {
+    try inTempFolder { folder in
+        for frames in 2000 ..< 2012 {
+            let file = folder.appendingPathComponent("\(frames).mp3")
+            try silentMP3(frames: frames).write(to: file)
+            let half = frames * 1152 * 1000 / 44100 / 2
+            let plan = try ChapterSplitter.plan(files: [file], chapters: [
+                SplitChapter(title: "One", lengthMs: half),
+                SplitChapter(title: "Two", lengthMs: half),
+            ])
+            #expect(plan.sources[0].packets.count == frames)
+            #expect(throws: Never.self, "\(frames) frames") {
+                let made = try ChapterSplitter.write(plan, to: folder.appendingPathComponent("Out"))
+                // The new files can be split again.
+                let counts = try made.map { try SplitSource(url: $0).packets.count }
+                #expect(counts.reduce(0, +) == frames)
+            }
+        }
+    }
+}
+
 @Test func filesThatCannotBeSplitAreRefused() throws {
     let mono = try Book.files("mono"), stereo = try Book.files("stereo-vbr")
     #expect(throws: SplitError.mixedFormats) {

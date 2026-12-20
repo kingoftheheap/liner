@@ -27,6 +27,21 @@ private let sampleTrim = DurationTrim(introMs: 3970, outroMs: 4945)
     #expect(plan.unmatchedFiles.isEmpty && plan.unmatchedTracks.isEmpty)
 }
 
+@Test func orderIsKnownOnlyFromTrackTagsOrNumberedNames() {
+    func files(_ names: [String], tracks: [String?]) -> [LoadedTrack] {
+        zip(names, tracks).map { name, track in
+            var tags = TrackTags()
+            if let track { tags.setValues([track], forKey: TagKey.track) }
+            return LoadedTrack(url: URL(fileURLWithPath: "/m/\(name).mp3"), tags: tags)
+        }
+    }
+    #expect(ReleaseMatcher.orderIsKnown(files(["book-1", "book-2"], tracks: [nil, nil])))
+    #expect(ReleaseMatcher.orderIsKnown(files(["qwe", "asd"], tracks: ["1/2", "2/2"])))
+    #expect(!ReleaseMatcher.orderIsKnown(files(["asd", "qwe"], tracks: [nil, nil])))
+    #expect(!ReleaseMatcher.orderIsKnown(files(["asd", "qwe"], tracks: ["1", nil])))
+    #expect(!ReleaseMatcher.orderIsKnown(files(["asd", "qwe"], tracks: ["1", "1"])))
+}
+
 @Test func missingChapterAlignsWithoutShift() {
     let files = sampleFiles().filter { $0.url.lastPathComponent != "book-02.mp3" }
     let plan = ReleaseMatcher.plan(release: sampleRelease(), files: files)
