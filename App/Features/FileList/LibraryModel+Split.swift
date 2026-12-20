@@ -40,7 +40,7 @@ extension LibraryModel {
     func suggestSplitOrder(_ release: SourceRelease, files: [URL],
                            progress: @escaping @Sendable (Double) -> Void) async throws -> [URL]?
     {
-        guard (2...SplitOrder.maxFiles).contains(files.count),
+        guard (2 ... SplitOrder.maxFiles).contains(files.count),
               !fileOrderIsKnown(files) else { return nil }
         let (chapters, introMs, outroMs) = Self.splitChapters(release)
         return try await splitWork {

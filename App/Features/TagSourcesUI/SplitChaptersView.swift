@@ -21,6 +21,23 @@ struct SplitChaptersView: View {
     @State private var work: Task<Void, Never>?
     @State private var orderIsKnown = true
     @State private var orderConfirmed = false
+    @State private var order: [URL]
+    @State private var suggested = false
+    @State private var isSuggesting = false
+
+    init(model: LibraryModel, release: SourceRelease, files: [URL],
+         fields: LibraryModel.ReleaseFieldOptions, cover: Data?,
+         back: @escaping () -> Void, close: @escaping () -> Void)
+    {
+        self.model = model
+        self.release = release
+        self.files = files
+        self.fields = fields
+        self.cover = cover
+        self.back = back
+        self.close = close
+        _order = State(initialValue: files)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,19 +46,28 @@ struct SplitChaptersView: View {
                 Text(release.title).font(.caption).foregroundStyle(.secondary)
             }
             Text(
-                "Joining, in this order: \(files.map(\.lastPathComponent).joined(separator: ", "))"
+                "Joining, in this order: \(order.map(\.lastPathComponent).joined(separator: ", "))"
             )
             .font(.caption).foregroundStyle(.secondary)
             .lineLimit(orderIsKnown ? 3 : 8)
-            .help(files.map(\.lastPathComponent).joined(separator: "\n"))
+            .help(order.map(\.lastPathComponent).joined(separator: "\n"))
 
             if !orderIsKnown, plan != nil {
-                Label(
-                    "The file names and Track tags don't give an order, so these are sorted by name. In the wrong order, every chapter would be cut in the wrong place.",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.callout).foregroundStyle(.red)
-                .fixedSize(horizontal: false, vertical: true)
+                if suggested {
+                    Label(
+                        "The file names and Track tags don't give an order. This order was worked out from where the chapter cuts land — listen to the start of a few new files to check.",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.callout).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Label(
+                        "The file names and Track tags don't give an order, so these are sorted by name. In the wrong order, every chapter would be cut in the wrong place.",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
                 Toggle("This order is right", isOn: $orderConfirmed).disabled(isSplitting)
                     .help(
                         "If it isn't, go back, cancel, and number the files in the Track field first."
@@ -62,7 +88,9 @@ struct SplitChaptersView: View {
             } else {
                 Spacer()
             }
-            if plan == nil, errorText == nil {
+            if plan == nil, errorText == nil, isSuggesting {
+                ProgressView("Working out the order…", value: progress)
+            } else if plan == nil, errorText == nil {
                 ProgressView("Finding pauses near each chapter…", value: progress)
             } else if isSplitting {
                 ProgressView("Writing the new files…", value: progress)
@@ -148,10 +176,21 @@ struct SplitChaptersView: View {
 
     private func findCuts() {
         orderIsKnown = model.fileOrderIsKnown(files)
-        folder = LibraryModel.splitFolder(for: release, files: files)
+        folder = LibraryModel.splitFolder(for: release, files: order)
         work = Task {
             do {
-                plan = try await model.planSplit(release, files: files) { value in
+                if !orderIsKnown {
+                    isSuggesting = true
+                    let result = try await model.suggestSplitOrder(release, files: files) { value in
+                        Task { @MainActor in progress = value }
+                    }
+                    isSuggesting = false
+                    order = result ?? files
+                    suggested = result != nil
+                    progress = 0
+                    folder = LibraryModel.splitFolder(for: release, files: order)
+                }
+                plan = try await model.planSplit(release, files: order) { value in
                     Task { @MainActor in progress = value }
                 }
             } catch is CancellationError {

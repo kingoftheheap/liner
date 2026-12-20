@@ -132,7 +132,8 @@ import Testing
         }
         await s.model.openFolder(renamed[0].deletingLastPathComponent())
         let untagged = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
-        #expect(untagged.orderedFiles.map(\.lastPathComponent) == names.sorted().map { "\($0).mp3" })
+        #expect(untagged.orderedFiles.map(\.lastPathComponent) == names.sorted()
+            .map { "\($0).mp3" })
         #expect(!s.model.fileOrderIsKnown(untagged.orderedFiles))
     }
 
@@ -163,7 +164,7 @@ import Testing
         #expect(!s.model.fileOrderIsKnown(files))
         let suggested = try await s.model.suggestSplitOrder(s.release, files: files) { _ in }
         #expect(suggested?.map(\.lastPathComponent) == inOrder.map(\.lastPathComponent))
-        let plan = try await s.model.planSplit(s.release, files: try #require(suggested)) { _ in }
+        let plan = try await s.model.planSplit(s.release, files: #require(suggested)) { _ in }
         #expect(plan.parts.count == 4)
     }
 
@@ -179,7 +180,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: s.dir) }
         let renamed = try await scramble(s)
         let folder = renamed[0].deletingLastPathComponent()
-        let nine = renamed + (0..<5).map { folder.appendingPathComponent("missing\($0).mp3") }
+        let nine = renamed + (0 ..< 5).map { folder.appendingPathComponent("missing\($0).mp3") }
         let suggested = try await s.model.suggestSplitOrder(s.release, files: nine) { _ in }
         #expect(suggested == nil)
     }

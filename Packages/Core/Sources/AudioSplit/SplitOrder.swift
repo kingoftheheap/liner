@@ -61,7 +61,15 @@ public enum SplitOrder {
 
         mutating func run(progress: @Sendable (Double) -> Void) throws {
             var done = Set<Int>()
-            try place([], end: 0, low: .infinity, high: -.infinity, done: &done, top: true, progress: progress)
+            try place(
+                [],
+                end: 0,
+                low: .infinity,
+                high: -.infinity,
+                done: &done,
+                top: true,
+                progress: progress
+            )
         }
 
         /// Places each unused file next. `done` holds the windows already measured.
@@ -94,7 +102,15 @@ public enum SplitOrder {
                         record(Result(spread: max(0, high - low), order: order))
                     } else {
                         var next = done.union(measured)
-                        try place(order, end: newEnd, low: low, high: high, done: &next, top: false, progress: progress)
+                        try place(
+                            order,
+                            end: newEnd,
+                            low: low,
+                            high: high,
+                            done: &next,
+                            top: false,
+                            progress: progress
+                        )
                     }
                 }
                 if top {
@@ -116,7 +132,7 @@ public enum SplitOrder {
         /// How far the cut of `window` lands from its listed time in `order`, or nil when its
         /// audio holds no pause.
         mutating func cutMove(_ window: Int, range: ClosedRange<Double>,
-                           order: [Int]) throws -> Double?
+                              order: [Int]) throws -> Double?
         {
             var pieces: [(file: Int, from: Double, to: Double)] = []
             var begin = 0.0
@@ -128,7 +144,8 @@ public enum SplitOrder {
                 }
                 begin = end
             }
-            let key = "\(window)|" + pieces.map { "\($0.file)@\(Self.cs($0.from))-\(Self.cs($0.to))" }
+            let key = "\(window)|" + pieces
+                .map { "\($0.file)@\(Self.cs($0.from))-\(Self.cs($0.to))" }
                 .joined(separator: ",")
             if let known = cuts[key] { return known }
             var values: [Double] = []

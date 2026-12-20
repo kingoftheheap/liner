@@ -106,7 +106,7 @@ private func permutations(_ items: [Int]) -> [[Int]] {
 }
 
 @Test func aCancelledSearchStops() async throws {
-    let files = try Book.files("mono").reversed().map { $0 }
+    let files = try Book.files("mono").reversed().map(\.self)
     let task = Task { try SplitOrder.suggest(files: files, chapters: Book.chapters) }
     task.cancel()
     await #expect(throws: CancellationError.self) { try await task.value }
