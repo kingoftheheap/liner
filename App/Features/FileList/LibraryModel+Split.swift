@@ -28,14 +28,35 @@ extension LibraryModel {
         {
             throw SplitRefusal.orderUnclear
         }
+        let (chapters, introMs, outroMs) = Self.splitChapters(release)
+        return try await splitWork {
+            try ChapterSplitter.plan(files: files, chapters: chapters, introMs: introMs,
+                                     outroMs: outroMs, progress: progress)
+        }
+    }
+
+    /// An order for `files` worked out from the chapter cuts, when neither tags nor names give
+    /// one (#68). Nil when the order is known, there are too many files, or no order stands out.
+    func suggestSplitOrder(_ release: SourceRelease, files: [URL],
+                           progress: @escaping @Sendable (Double) -> Void) async throws -> [URL]?
+    {
+        guard (2...SplitOrder.maxFiles).contains(files.count),
+              !fileOrderIsKnown(files) else { return nil }
+        let (chapters, introMs, outroMs) = Self.splitChapters(release)
+        return try await splitWork {
+            try SplitOrder.suggest(files: files, chapters: chapters, introMs: introMs,
+                                   outroMs: outroMs, progress: progress)
+        }
+    }
+
+    private static func splitChapters(_ release: SourceRelease)
+        -> (chapters: [SplitChapter], introMs: Int, outroMs: Int)
+    {
         let chapters = release.tracks
             .sorted { ($0.discNumber, $0.position) < ($1.discNumber, $1.position) }
             .map { SplitChapter(title: $0.title, lengthMs: $0.durationMs ?? 0) }
         let trim = release.durationTrim
-        return try await splitWork {
-            try ChapterSplitter.plan(files: files, chapters: chapters, introMs: trim?.introMs ?? 0,
-                                     outroMs: trim?.outroMs ?? 0, progress: progress)
-        }
+        return (chapters, trim?.introMs ?? 0, trim?.outroMs ?? 0)
     }
 
     /// Whether tags or names give the order of `files`. If not, the person has to confirm it:
