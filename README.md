@@ -65,6 +65,9 @@ an installable, ad-hoc-signed `.dmg`.** What works today:
   (import tags from filenames, copy fields, change case, find and replace); Saved Edits
   (action groups, with import and export).
 - **Online tags:** MusicBrainz, Discogs, Audible (audiobooks) and user-defined JSON sources.
+- **Split by chapters:** when an audiobook's files end partway through chapters, Get Tags
+  can make one new file per chapter (MP3, M4A/M4B). It copies the audio without
+  re-encoding, cuts in pauses, and never changes the originals.
 - **Backups:** every change backs up the original first. Settings ▸ Backups sets how many
   to keep per file, the folder, on/off, and deletes old ones; File ▸ Restore from Backup…
   puts one back after previewing the changes.
@@ -130,7 +133,7 @@ A single logic test: `make test ARGS=` or
 ## Layout
 
 `Packages/Core` holds the logic (portable `MetaCore`, the `TagKitC`→`TagKit` engine,
-and `TagSources`); `App` holds the SwiftUI/AppKit shell; `scripts` drives the build;
+`TagSources`, and `AudioSplit`); `App` holds the SwiftUI/AppKit shell; `scripts` drives the build;
 `Vendor` and `Liner.xcodeproj` are generated. Full map in build framework §2.
 
 ## License

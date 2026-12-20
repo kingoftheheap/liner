@@ -7,10 +7,16 @@
     "— resolved to nothing" : {},
     "\"\" (empty string)" : {},
     "\"%@\"" : {},
+    "“%@” can't be split. Only MP3 and AAC (M4A, M4B) files can." : {},
+    "“%@” changed since the preview. Go back and try again." : {},
+    "“%@” couldn't be read." : {},
+    "“%@” couldn't be written." : {},
+    "“%@” didn't pass the check after writing. Nothing was kept." : {},
     "“%@” is already in this panel." : {},
     "(empty)" : {},
     "(no artist)" : {},
     "(untitled)" : {},
+    "%@ – Chapters" : {},
     "%@ (Example)" : {},
     "%@ %@" : {
       "localizations" : {
@@ -18,6 +24,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ → %@ in “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → %2$@ in “%3$@”"
           }
         }
       }
@@ -53,6 +69,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, becomes %2$@"
+          }
+        }
+      }
+    },
+    "%@, starts at %@, length %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, starts at %2$@, length %3$@"
           }
         }
       }
@@ -378,11 +404,14 @@
     "Change Case" : {
       "comment" : "Changes the letter case of text (UPPERCASE, lowercase, Title Case)."
     },
+    "Change…" : {},
     "Changes aren't being saved: %@" : {},
+    "Chapters" : {},
     "Character" : {
       "comment" : "A single text character used for padding."
     },
     "Characters (blank = whitespace)" : {},
+    "Check the start of this file after splitting." : {},
     "Check the URL template and the auth settings." : {},
     "Choose" : {},
     "Choose a folder of audio files" : {},
@@ -390,6 +419,7 @@
     "Choose File ▸ Open Folder… (⌘O), or drop a folder or audio files on the window. Every file is selected after opening." : {},
     "Choose the fields this panel shows. Unticking an added field removes it; its values stay in the files." : {},
     "Choose where Liner keeps backups." : {},
+    "Choose where to put the new folder" : {},
     "Choose which columns to show" : {},
     "Choose…" : {},
     "Clear %@" : {},
@@ -590,6 +620,7 @@
     },
     "Find" : {},
     "Find & Replace" : {},
+    "Finding pauses near each chapter…" : {},
     "Fix \"%@\" (and %lld more) before testing." : {
       "localizations" : {
         "en" : {
@@ -626,6 +657,7 @@
     "Hide Field" : {},
     "Hide guide" : {},
     "Hide Tag Panel" : {},
+    "How far the cut moved from the listed time, to reach a pause" : {},
     "HTTP %lld." : {},
     "ID" : {},
     "ID3v2 version when saving" : {},
@@ -650,11 +682,13 @@
     },
     "Invalid path syntax" : {},
     "it is a symbolic link (Liner won't write through links)" : {},
+    "Joining, in this order: %@" : {},
     "Keep each file's version" : {},
     "Keep Editing" : {},
     "Key" : {
       "comment" : "Name of an HTTP header (the part before the colon)."
     },
+    "Length" : {},
     "Length doesn't match this chapter" : {},
     "Limit count" : {},
     "Liner can't write to “%@”. Choose another folder." : {},
@@ -665,16 +699,28 @@
     "Loading release…" : {},
     "Loading…" : {},
     "Low-confidence match" : {},
+    "Made %@ in “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Made %1$@ in “%2$@”."
+          }
+        }
+      }
+    },
     "Manage Custom Sources…" : {},
     "Manage Saved Edits…" : {},
     "Manage Saved Patterns…" : {},
     "Merge Fields" : {},
+    "Most cuts have no clear pause. This may be a different edition." : {},
     "Move" : {
       "comment" : "Toggle: move the value (clear the source field) instead of copying it."
     },
     "Move (clear source)" : {},
     "Move Down" : {},
     "Move Up" : {},
+    "Moved" : {},
     "MP3, WAV and AIFF Tags" : {},
     "Multiple values" : {},
     "Music" : {},
@@ -682,11 +728,13 @@
     "Name" : {},
     "Name (header or query key)" : {},
     "Narrator → Composer" : {},
+    "New file" : {},
     "No artwork" : {},
     "No backups are older than %@." : {},
     "No candidates parsed from the response. Check the results path." : {},
     "No changes to apply." : {},
     "No chapter list available for this book." : {},
+    "No clear pause" : {},
     "No cover art" : {},
     "No files are selected, so \"%@\" runs on the whole list." : {},
     "No files are selected, so this runs on the whole list." : {},
@@ -694,6 +742,7 @@
     "No internet connection." : {},
     "No matches. Try fewer words, or search by album or book title only." : {},
     "No parameters." : {},
+    "No pause found" : {},
     "No release selected." : {},
     "No results from %@." : {},
     "No Saved Edit Selected" : {},
@@ -739,6 +788,7 @@
       "comment" : "Comparison operator in a filter row (equals, contains, …)."
     },
     "Originals are backed up before renaming." : {},
+    "Originals are not changed. Listen to the start of a few new files before deleting them." : {},
     "Other tools" : {},
     "Output format (e.g. yyyy-MM-dd)" : {},
     "Paste" : {},
@@ -903,6 +953,7 @@
     "Save (⌘S)" : {},
     "Save changes (⌘S)" : {},
     "Save First" : {},
+    "Save or undo your changes first." : {},
     "Save Pattern" : {},
     "Save Pattern As…" : {},
     "Save Secret" : {},
@@ -961,8 +1012,13 @@
       "comment" : "Online tag source (MusicBrainz, Discogs, …)."
     },
     "Space used" : {},
+    "Split" : {},
+    "Split by chapters" : {},
+    "Split by chapters…" : {},
     "Split Field" : {},
     "Start at %lld" : {},
+    "Starts" : {},
+    "Stopping the split, then quitting." : {},
     "Tag Panel" : {},
     "Tagging" : {},
     "Tags" : {},
@@ -974,11 +1030,13 @@
     },
     "Testing" : {},
     "The built request URL is malformed." : {},
+    "The chapter list can't be used: its lengths are missing or wrong." : {},
     "The current file is backed up first, so you can undo this." : {},
     "The fields to change. Choose several to change them all at once." : {},
     "the file could not be opened" : {},
     "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)" : {},
     "The file is too large to be saved edits." : {},
+    "The files differ in format, sample rate or channels." : {},
     "The network connection was lost." : {},
     "The pattern took too long and was stopped. Try a simpler one." : {},
     "The request timed out." : {},
@@ -987,7 +1045,11 @@
     "The response could not be parsed as JSON." : {},
     "The selected files have different covers." : {},
     "The source rejected the request — check your credentials for %@ in Settings." : {},
+    "The split couldn't be finished: %@" : {},
     "The tags and cover in this backup are the same as now. Restoring still replaces the file with the backup." : {},
+    "There isn't enough free disk space for the new files." : {},
+    "These files are %@ longer than the chapter list. They may be a different edition." : {},
+    "These files are %@ shorter than the chapter list. They may be a different edition, or a file may be missing." : {},
     "These files don't line up with the book's chapters — only book details and track order will be written." : {},
     "This also deletes its ^[%lld action](inflect: true). This can't be undone." : {},
     "This also removes its saved secret, if any. This can't be undone." : {},
@@ -1024,6 +1086,7 @@
     "Track" : {
       "comment" : "Track number of a song or chapter."
     },
+    "Track tags and file names give different orders. Correct the Track tags first." : {},
     "Track total" : {},
     "Type a key first, then click to add." : {},
     "Type a sample query first." : {},
@@ -1060,6 +1123,7 @@
     "Width %lld" : {},
     "Write as n/total (e.g. 03/12)" : {},
     "Write disc as n/total" : {},
+    "Writing the new files…" : {},
     "Year" : {
       "comment" : "Release year tag field."
     },
