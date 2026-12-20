@@ -1662,7 +1662,9 @@ final class LibraryModel {
         }
         // Filename numbers are used for Track only when every file has one and they
         // are all distinct; otherwise the chapter / list position is used.
-        let filenameNumbers = FilenameHints.uniqueTrailingNumbers(plan.orderedFiles)
+        // Files matched by length have names that give no order, so any numbers mean nothing.
+        let filenameNumbers = plan.mode == .byLength ? nil
+            : FilenameHints.uniqueTrailingNumbers(plan.orderedFiles)
         if case .bookLevelOnly = plan.mode {
             if fields.track {
                 for (index, url) in plan.orderedFiles.enumerated() {

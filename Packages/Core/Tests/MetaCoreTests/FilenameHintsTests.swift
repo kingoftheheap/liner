@@ -122,6 +122,17 @@ struct FilenameHintsTests {
         #expect(!up(["/b/99999999999999999999.mp3", "/b/99999999999999999999 b.mp3"]))
     }
 
+    @Test func namesMostlyCountUpAllowsMissingAndExtraFiles() {
+        func up(_ names: [String]) -> Bool {
+            FilenameHints.namesMostlyCountUp(names.map { URL(fileURLWithPath: "/b/\($0).mp3") })
+        }
+        #expect(up(["book-01", "book-02", "book-05", "book-05a", "book-06"]))
+        #expect(up(["01. A", "04. B"]))
+        #expect(!up(["ceqlsmek", "fouqabkh", "kuoemkqv"]))
+        #expect(!up(["17553029", "29175530", "66340218"]))
+        #expect(!up(["abc-40", "qzx-90"]))
+    }
+
     // MARK: Folder-name fallback
 
     private func query(_ paths: [String]) -> String? {

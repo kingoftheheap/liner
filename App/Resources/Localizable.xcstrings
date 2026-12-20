@@ -368,6 +368,8 @@
       }
     },
     "An unrecognized network error occurred." : {},
+    "Another file or chapter has almost the same length" : {},
+    "Another file or chapter has almost the same length. Listen to this file, then tick it if the chapter is right." : {},
     "any age (all backups)" : {},
     "Applied to %@ — review, then Save." : {},
     "Applies to %@" : {},
@@ -1038,6 +1040,7 @@
     "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)" : {},
     "The file is too large to be saved edits." : {},
     "The file names and Track tags don't give an order, so these are sorted by name. In the wrong order, every chapter would be cut in the wrong place." : {},
+    "The file names don't give an order, so each file was matched to the chapter of the same length." : {},
     "The files differ in format, sample rate or channels." : {},
     "The network connection was lost." : {},
     "The pattern took too long and was stopped. Try a simpler one." : {},

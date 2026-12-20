@@ -46,15 +46,28 @@ public enum FilenameHints {
     /// True if the names number the files 1 by 1 in the given order ("book-01", "book-02";
     /// "CD1/Track 9", "CD2/Track 1"), so the order is the names' and not chance.
     public static func namesCountUp(_ urls: [URL]) -> Bool {
+        numberSteps(urls).allSatisfy { $0 == 1 }
+    }
+
+    /// Like `namesCountUp`, but allows for missing and extra files: at least two thirds of the
+    /// steps go up, by 10 at most.
+    public static func namesMostlyCountUp(_ urls: [URL]) -> Bool {
+        let steps = numberSteps(urls)
+        return steps.count(where: { $0.map((1 ... 10).contains) ?? false }) * 3 >= steps.count * 2
+    }
+
+    /// For each file after the first, how far the first number that differs from the previous
+    /// file's goes up; nil when no number differs.
+    private static func numberSteps(_ urls: [URL]) -> [Int?] {
         let numbers = urls.map { url in
             url.deletingPathExtension().path.split(whereSeparator: { !("0" ... "9").contains($0) })
                 .map { Int($0) }
         }
-        return zip(numbers, numbers.dropFirst()).allSatisfy { a, b in
+        return zip(numbers, numbers.dropFirst()).map { a, b in
             guard let (old, new) = zip(a, b).first(where: { $0 != $1 }), let old, let new else {
-                return false
+                return nil
             }
-            return new == old + 1
+            return new - old
         }
     }
 
