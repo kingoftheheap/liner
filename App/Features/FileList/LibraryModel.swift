@@ -1666,7 +1666,9 @@ final class LibraryModel {
         let filenameNumbers = plan.mode == .byLength ? nil
             : FilenameHints.uniqueTrailingNumbers(plan.orderedFiles)
         if case .bookLevelOnly = plan.mode {
-            if fields.track {
+            // Positions in an order nothing gives would be made-up numbers that later look
+            // like a real order (#66).
+            if fields.track, fileOrderIsKnown(plan.orderedFiles) {
                 for (index, url) in plan.orderedFiles.enumerated() {
                     let number = filenameNumbers?[url] ?? (index + 1)
                     edits.append((url: url, key: TagKey.track, values: [String(number)]))

@@ -147,7 +147,7 @@ struct SplitChaptersView: View {
     }
 
     private func findCuts() {
-        orderIsKnown = model.splitOrderIsKnown(files)
+        orderIsKnown = model.fileOrderIsKnown(files)
         folder = LibraryModel.splitFolder(for: release, files: files)
         work = Task {
             do {

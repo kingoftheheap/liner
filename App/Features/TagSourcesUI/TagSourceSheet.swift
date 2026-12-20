@@ -308,7 +308,7 @@ struct TagSourceSheet: View {
                     Toggle("Include cover art", isOn: $includeCover)
                 }
 
-                if let message = modeMessage(plan.mode) {
+                if let message = modeMessage(plan) {
                     // Files that don't line up are a warning; the other messages are notes.
                     let isWarning = plan.mode == .bookLevelOnly(.chaptersDoNotFit)
                     Label(
@@ -476,10 +476,14 @@ struct TagSourceSheet: View {
         )
     }
 
-    private func modeMessage(_ mode: MatchMode) -> String? {
-        switch mode {
+    private func modeMessage(_ plan: MatchPlan) -> String? {
+        switch plan.mode {
         case .bookLevelOnly(.noChapters):
             String(localized: "No chapter list available for this book.")
+        case .bookLevelOnly(.chaptersDoNotFit) where !model.fileOrderIsKnown(plan.orderedFiles):
+            String(
+                localized: "These files don't line up with the book's chapters, and their names and Track tags don't give an order — only book details will be written."
+            )
         case .bookLevelOnly(.chaptersDoNotFit):
             String(
                 localized: "These files don't line up with the book's chapters — only book details and track order will be written."

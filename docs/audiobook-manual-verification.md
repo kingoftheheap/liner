@@ -43,6 +43,13 @@ Needs internet (Audible US catalog). Work on a copy of the sample audiobook fold
 3. Expect: the note "The file names don't give an order, so each file was matched to the chapter of the same length." The rows are in chapter order, with matching lengths. Rows whose length is almost the same as another's have an orange triangle and are unticked.
 4. Listen to the start of an unticked file and tick it if its chapter is right. Click "Apply", press Cmd+S, and check Title and Track on 3 files by listening to their start.
 
+## F. Files whose names give no order, that don't line up
+
+1. Copy the sample folder again, rename its files to random letters, make sure they have no Track tags, and join every two files into one so the files no longer match chapters.
+2. Open the copy, select all, Get Tags, Audible, pick the book.
+3. Expect: the message "These files don't line up with the book's chapters, and their names and Track tags don't give an order — only book details will be written."
+4. Click "Apply", press Cmd+S. Expect: Album and Artist are set; Track is unchanged.
+
 ## Report
 
 Note which steps differ from "Expect", with a screenshot of the preview for A7 and B3.

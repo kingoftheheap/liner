@@ -1056,6 +1056,7 @@
     "These files are %@ longer than the chapter list. They may be a different edition." : {},
     "These files are %@ shorter than the chapter list. They may be a different edition, or a file may be missing." : {},
     "These files don't line up with the book's chapters — only book details and track order will be written." : {},
+    "These files don't line up with the book's chapters, and their names and Track tags don't give an order — only book details will be written." : {},
     "This also deletes its ^[%lld action](inflect: true). This can't be undone." : {},
     "This also removes its saved secret, if any. This can't be undone." : {},
     "This can't be undone. Only Liner's backup copies are deleted; your audio files aren't changed." : {},

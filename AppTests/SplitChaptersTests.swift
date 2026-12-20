@@ -123,7 +123,7 @@ import Testing
         await s.model.openFolder(renamed[0].deletingLastPathComponent())
         let tagged = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
         #expect(tagged.orderedFiles.map(\.lastPathComponent) == names.map { "\($0).mp3" })
-        #expect(s.model.splitOrderIsKnown(tagged.orderedFiles))
+        #expect(s.model.fileOrderIsKnown(tagged.orderedFiles))
 
         for url in renamed {
             try TagWriter.update(path: url.path, backup: nil) { file in
@@ -133,7 +133,7 @@ import Testing
         await s.model.openFolder(renamed[0].deletingLastPathComponent())
         let untagged = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
         #expect(untagged.orderedFiles.map(\.lastPathComponent) == names.sorted().map { "\($0).mp3" })
-        #expect(!s.model.splitOrderIsKnown(untagged.orderedFiles))
+        #expect(!s.model.fileOrderIsKnown(untagged.orderedFiles))
     }
 
     @Test func splitIsOfferedOnlyForAudiobooksWithChapterLengths() async throws {
