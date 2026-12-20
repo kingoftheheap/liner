@@ -129,6 +129,20 @@ struct FilenameHintsTests {
         #expect(query(["/Books/Dune/Disc 2/track 3.mp3"]) == "Dune")
     }
 
+    @Test func unrelatedFilenamesUseTheFolderName() {
+        #expect(query(["/Books/sample-title/kuoemkqv.mp3", "/Books/sample-title/ceqlsmek.mp3"])
+            == "sample title")
+        // One shared letter is not a shared title.
+        #expect(query(["/Books/sample-title/kuoemkqv.mp3", "/Books/sample-title/kxbtrewq.mp3"])
+            == "sample title")
+        // A folder name that says nothing: the first file's name, as before.
+        #expect(query(["/Users/x/Downloads/kuoemkqv.mp3", "/Users/x/Downloads/ceqlsmek.mp3"]) == "kuoemkqv")
+    }
+
+    @Test func aSingleFileKeepsItsOwnName() {
+        #expect(query(["/Books/sample-title/kuoemkqv.mp3"]) == "kuoemkqv")
+    }
+
     @Test func titleLikeFilenamesWinOverTheFolder() {
         #expect(query(["/Books/Some Folder/my-book-01.mp3", "/Books/Some Folder/my-book-02.mp3"]) == "my book")
     }
