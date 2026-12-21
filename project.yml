@@ -34,6 +34,9 @@ targets:
       properties:
         LSMinimumSystemVersion: "15.0"
         CFBundleDisplayName: Liner
+        # Keep equal to MetaCore.version; raise the build number with each release.
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "2"
         NSHighResolutionCapable: true
     dependencies:
       - package: Core
