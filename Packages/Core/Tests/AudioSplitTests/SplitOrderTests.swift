@@ -34,51 +34,117 @@ private func permutations(_ items: [Int]) -> [[Int]] {
     }
 }
 
-@Test func theSearchFindsWhatTryingEveryOrderFinds() throws {
-    let files = try Book.files("mono")
+/// An order's cuts, measured without the search.
+private struct Measured {
+    let order: [Int]
+    let moves: [Double]
+    let missing: Int
+
+    /// Largest minus smallest move; nil when a cut finds no pause.
+    var spread: Double? {
+        guard missing == 0, let high = moves.max(), let low = moves.min() else { return nil }
+        return high - low
+    }
+
+    /// The smallest spread with one cut left out, which has to be the one with no pause.
+    var looseSpread: Double? {
+        guard missing <= 1, moves.count + missing > 3 else { return nil }
+        let sorted = moves.sorted()
+        if missing == 1 { return sorted[sorted.count - 1] - sorted[0] }
+        return min(sorted[sorted.count - 2] - sorted[0], sorted[sorted.count - 1] - sorted[1])
+    }
+}
+
+private func everyOrder(_ files: [URL], chapters: [SplitChapter]) throws -> [Measured] {
     let sources = try files.map(SplitSource.init)
     let schedule = try SplitSchedule(
-        chapters: Book.chapters, totalSeconds: sources.reduce(0) { $0 + $1.seconds },
+        chapters: chapters, totalSeconds: sources.reduce(0) { $0 + $1.seconds },
         introMs: 0, outroMs: 0
     )
-    var spreads: [(order: [Int], spread: Double)] = []
-    for order in permutations([0, 1, 2, 3]) {
+    var known: [String: Double?] = [:]
+    return try permutations(Array(files.indices)).map { order in
         var moves: [Double] = []
-        for window in 1 ..< Book.chapters.count {
+        for window in 1 ..< chapters.count {
             let range = schedule.window(window)
-            var levels: [Double] = []
+            var pieces: [(file: Int, from: Double, to: Double)] = []
             var begin = 0.0
             for index in order {
                 let end = begin + sources[index].seconds
                 if range.lowerBound < end, range.upperBound > begin {
-                    levels += try PauseFinder.levels(
-                        sources[index], from: max(range.lowerBound, begin) - begin,
-                        to: min(range.upperBound, end) - begin
-                    )
+                    pieces.append((index, max(range.lowerBound, begin) - begin,
+                                   min(range.upperBound, end) - begin))
                 }
                 begin = end
             }
-            if let found = PauseFinder.find(levels) {
-                moves.append(range.lowerBound + found.offset - schedule.boundaries[window])
+            let key = "\(window) " + pieces
+                .map { "\($0.file):\(Int(($0.from * 1000).rounded()))" }.joined(separator: " ")
+            if known[key] == nil {
+                let levels = try pieces.flatMap {
+                    try PauseFinder.levels(sources[$0.file], from: $0.from, to: $0.to)
+                }
+                known[key] = .some(PauseFinder.find(levels).map {
+                    range.lowerBound + $0.offset - schedule.boundaries[window]
+                })
             }
+            if let move = known[key] ?? nil { moves.append(move) }
         }
-        // A cut that finds no pause rules the order out.
-        guard moves.count == Book.chapters.count - 1,
-              let high = moves.max(), let low = moves.min() else { continue }
-        spreads.append((order, high - low))
+        return Measured(order: order, moves: moves, missing: chapters.count - 1 - moves.count)
     }
-    spreads.sort { $0.spread < $1.spread }
-    #expect(spreads.first?.order == [0, 1, 2, 3])
-    #expect((spreads.first?.spread ?? 9) < 0.2)
-    #expect((spreads.dropFirst().first?.spread ?? 0) > 1.5)
+}
+
+/// What `suggest` should give, worked out from every order.
+private func expected(_ all: [Measured]) -> (order: [Int], spread: Double, next: Double)? {
+    let complete = all.compactMap { one in one.spread.map { (one.order, $0) } }
+        .sorted { $0.1 < $1.1 }
+    guard complete.count > 1 else { return nil }
+    let best = complete[0], next = complete[1].1
+    let rival = all.filter { $0.order != best.0 }.compactMap(\.looseSpread).min()
+    guard best.1 <= 1.5, next - best.1 >= 0.5, (rival ?? .infinity) > best.1 else { return nil }
+    return (best.0, best.1, next)
+}
+
+@Test func theSearchFindsWhatTryingEveryOrderFinds() throws {
+    let files = try Book.files("mono")
+    let all = try everyOrder(files, chapters: Book.chapters)
+    let right = try #require(expected(all))
+    #expect(right.order == [0, 1, 2, 3])
+    #expect(right.spread < 0.2)
+    #expect(right.next > 1.5)
 
     let scrambled = [2, 0, 3, 1].map { files[$0] }
     let suggestion = try #require(try SplitOrder.suggest(files: scrambled,
                                                          chapters: Book.chapters))
     #expect(suggestion.files == files)
     // The evidence shown on the split screen is the search's own best and next spreads.
-    #expect(abs(suggestion.spread - (spreads.first?.spread ?? 0)) < 0.02)
-    #expect(abs(suggestion.nextSpread - (spreads.dropFirst().first?.spread ?? 0)) < 0.02)
+    #expect(abs(suggestion.spread - right.spread) < 0.02)
+    #expect(abs(suggestion.nextSpread - right.next) < 0.02)
+}
+
+/// With six parts the search skips most orders; it must still agree with trying all 720.
+@Test(arguments: [(UInt64(16), Int?.none), (18, nil), (1, nil), (2, nil), (4, 4), (37, 4)])
+func theSearchAgreesOnSixParts(seed: UInt64, runsOn: Int?) throws {
+    let book = try MadeUpBook(seed: seed, chapters: 8, parts: 6, runsOn: runsOn)
+    defer { book.remove() }
+    let right = try expected(everyOrder(book.parts, chapters: book.chapters))
+    let suggestion = try SplitOrder.suggest(files: book.parts.reversed(), chapters: book.chapters)
+    #expect(suggestion?.files == right?.order.map { book.parts[$0] })
+    if let suggestion, let right {
+        #expect(abs(suggestion.spread - right.spread) < 0.02)
+        #expect(abs(suggestion.nextSpread - right.next) < 0.02)
+    }
+}
+
+/// When a chapter starts with no pause before it, its cut finds nothing or a pause between
+/// two sentences. The right order then looks wrong, and a wrong one must not take its place.
+@Test(arguments: [(UInt64(149), 7, 5, 3), (84, 6, 4, 3), (309, 6, 4, 3), // finds nothing
+                  (207, 7, 5, 3), (88, 8, 5, 4), (214, 6, 4, 3)]) // finds another pause
+func aChapterThatRunsOnGivesNoWrongOrder(seed: UInt64, chapters: Int, parts: Int,
+                                         runsOn: Int) throws
+{
+    let book = try MadeUpBook(seed: seed, chapters: chapters, parts: parts, runsOn: runsOn)
+    defer { book.remove() }
+    let suggestion = try SplitOrder.suggest(files: book.parts.reversed(), chapters: book.chapters)
+    #expect(suggestion == nil || suggestion?.files == book.parts)
 }
 
 @Test func onlyAClearWinnerIsSuggested() {

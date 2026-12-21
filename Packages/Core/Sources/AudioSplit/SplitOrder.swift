@@ -1,9 +1,15 @@
+import AVFoundation
 import Foundation
 
 /// Works out the order of long parts when nothing else gives it (SPL-04, #68). The right
 /// order is the one in which every chapter cut lands in a pause about as far from its listed
 /// time as the others do, because the chapter list drifts by one amount, not by a different
 /// amount at each cut. A wrong order puts the cuts at unrelated places.
+///
+/// A chapter can also start with no pause before it. Its cut then finds nothing, or a pause
+/// between two sentences, and the right order looks worse than it is. So every other order is
+/// also compared with its one worst cut left out, and nothing is suggested when one of them is
+/// then as even as the best.
 public enum SplitOrder {
     /// More files than this are not searched: the number of orders grows too fast.
     public static let maxFiles = 8
@@ -26,7 +32,8 @@ public enum SplitOrder {
 
     /// The order that fits the chapter list clearly better than any other, or
     /// nil when there are fewer than 2 or more than `maxFiles` files, fewer than `minCuts`
-    /// chapter cuts, only one valid order, or no order clearly wins.
+    /// chapter cuts, only one valid order, or no order clearly wins, also with one cut of the
+    /// other orders left out.
     /// Throws what `ChapterSplitter.plan` throws, and `CancellationError` when cancelled.
     public static func suggest(files: [URL], chapters: [SplitChapter], introMs: Int = 0,
                                outroMs: Int = 0,
@@ -45,7 +52,8 @@ public enum SplitOrder {
         var search = Search(sources: sources, schedule: schedule)
         try search.run(progress: progress)
         guard let best = search.best, let next = search.second,
-              isClear(best: best.spread, next: next.spread) else { return nil }
+              isClear(best: best.spread, next: next.spread),
+              !search.hasRival(to: best) else { return nil }
         return Suggestion(files: best.order.map { files[$0] }, spread: best.spread,
                           nextSpread: next.spread)
     }
@@ -62,86 +70,116 @@ public enum SplitOrder {
         let order: [Int]
     }
 
+    /// How far an order's cuts moved: the two smallest and two largest moves, and how many
+    /// cuts found no pause.
+    private struct Moves {
+        var low = Double.infinity, secondLow = Double.infinity
+        var high = -Double.infinity, secondHigh = -Double.infinity
+        var missing = 0
+
+        mutating func add(_ move: Double?) {
+            guard let move else { missing += 1; return }
+            if move < low { (low, secondLow) = (move, low) }
+            else { secondLow = min(secondLow, move) }
+            if move > high { (high, secondHigh) = (move, high) } else {
+                secondHigh = max(secondHigh, move)
+            }
+        }
+
+        /// Infinite when a cut found no pause: such an order is never suggested.
+        var spread: Double { missing == 0 ? high - low : .infinity }
+
+        /// The smallest spread with one cut left out, which has to be the one with no pause.
+        var looseSpread: Double {
+            switch missing {
+            case 0: min(secondHigh - low, high - secondLow)
+            case 1: high - low
+            default: .infinity
+            }
+        }
+    }
+
     private struct Search {
         let sources: [SplitSource]
         let schedule: SplitSchedule
         var best: Result?
         var second: Result?
+        /// The two orders that are the most even with one cut left out.
+        var loose: [Result] = []
+        /// The files read so far, kept open.
+        var open: [Int: AVAudioFile] = [:]
         /// Loudness by file and the piece of it, in centiseconds.
         var levels: [String: [Double]] = [:]
         /// How far a window's cut moves, by window and the pieces its audio is made of.
         var cuts: [String: Double?] = [:]
         var finished = 0
 
-        var cutLimit: Double { second?.spread ?? .infinity }
+        /// Leaving a cut out must still leave `minCuts`, or too many orders fit by chance.
+        var comparesLoosely: Bool { schedule.boundaries.count - 2 > SplitOrder.minCuts }
 
         mutating func run(progress: @Sendable (Double) -> Void) throws {
-            var done = Set<Int>()
-            try place(
-                [],
-                end: 0,
-                low: .infinity,
-                high: -.infinity,
-                done: &done,
-                top: true,
-                progress: progress
-            )
+            try place([], end: 0, moves: Moves(), done: [], progress: progress)
+        }
+
+        /// Whether another order is as even as `best` with one cut left out.
+        func hasRival(to best: Result) -> Bool {
+            loose.contains { $0.order != best.order && $0.spread <= best.spread }
+        }
+
+        /// Whether an order with these moves so far can still change the answer. Adding a cut
+        /// never makes either spread smaller.
+        func matters(_ moves: Moves) -> Bool {
+            if moves.spread < second?.spread ?? .infinity { return true }
+            guard comparesLoosely else { return false }
+            return moves.looseSpread <= min(best?.spread ?? .infinity, SplitOrder.maxSpread)
+                && (loose.count < 2 || moves.looseSpread < loose[1].spread)
         }
 
         /// Places each unused file next. `done` holds the windows already measured.
-        mutating func place(_ prefix: [Int], end: Double, low: Double, high: Double,
-                            done: inout Set<Int>,
-                            top: Bool, progress: (Double) -> Void) throws
+        mutating func place(_ prefix: [Int], end: Double, moves: Moves, done: Set<Int>,
+                            progress: (Double) -> Void) throws
         {
             for file in sources.indices where !prefix.contains(file) {
                 try Task.checkCancellation()
                 let order = prefix + [file]
                 let newEnd = end + sources[file].seconds
                 let last = order.count == sources.count
-                var low = low, high = high
-                var measured: [Int] = []
-                var dropped = false
+                var moves = moves, done = done
                 for window in 1 ..< schedule.boundaries.count - 1 where !done.contains(window) {
                     let range = schedule.window(window)
                     guard last || range.upperBound <= newEnd else { continue }
-                    guard let moved = try cutMove(window, range: range, order: order) else {
-                        dropped = true
-                        break
-                    }
-                    measured.append(window)
-                    low = min(low, moved)
-                    high = max(high, moved)
-                    if high - low >= cutLimit { dropped = true; break }
+                    try moves.add(cutMove(window, range: range, order: order))
+                    done.insert(window)
+                    guard matters(moves) else { break }
                 }
-                if !dropped {
+                if matters(moves) {
                     if last {
-                        record(Result(spread: max(0, high - low), order: order))
+                        record(moves, order: order)
                     } else {
-                        var next = done.union(measured)
-                        try place(
-                            order,
-                            end: newEnd,
-                            low: low,
-                            high: high,
-                            done: &next,
-                            top: false,
-                            progress: progress
-                        )
+                        try place(order, end: newEnd, moves: moves, done: done, progress: progress)
                     }
                 }
-                if top {
+                if prefix.isEmpty {
                     finished += 1
                     progress(Double(finished) / Double(sources.count))
                 }
             }
         }
 
-        mutating func record(_ result: Result) {
-            if let best, result.spread >= best.spread {
-                if result.spread < (second?.spread ?? .infinity) { second = result }
-            } else {
-                second = best
-                best = result
+        mutating func record(_ moves: Moves, order: [Int]) {
+            if moves.missing == 0 {
+                let result = Result(spread: max(0, moves.spread), order: order)
+                if let best, result.spread >= best.spread {
+                    if result.spread < second?.spread ?? .infinity { second = result }
+                } else {
+                    second = best
+                    best = result
+                }
+            }
+            if comparesLoosely, moves.missing <= 1 {
+                loose.append(Result(spread: max(0, moves.looseSpread), order: order))
+                loose.sort { $0.spread < $1.spread }
+                loose = Array(loose.prefix(2))
             }
         }
 
@@ -170,8 +208,10 @@ public enum SplitOrder {
                 if let known = levels[id] {
                     values += known
                 } else {
-                    let found = try PauseFinder.levels(sources[piece.file], from: piece.from,
-                                                       to: piece.to)
+                    let file = try open[piece.file]
+                        ?? AVAudioFile(forReading: sources[piece.file].url)
+                    open[piece.file] = file
+                    let found = try PauseFinder.levels(file, from: piece.from, to: piece.to)
                     levels[id] = found
                     values += found
                 }

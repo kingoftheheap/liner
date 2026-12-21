@@ -47,7 +47,11 @@ enum PauseFinder {
 
     /// Loudness of `source` between two times, one value per `hop`.
     static func levels(_ source: SplitSource, from: Double, to: Double) throws -> [Double] {
-        let file = try AVAudioFile(forReading: source.url)
+        try levels(AVAudioFile(forReading: source.url), from: from, to: to)
+    }
+
+    /// The same for an open file: opening a long MP3 for every read is slow.
+    static func levels(_ file: AVAudioFile, from: Double, to: Double) throws -> [Double] {
         let rate = file.processingFormat.sampleRate
         let start = max(0, AVAudioFramePosition(from * rate))
         let end = min(file.length, AVAudioFramePosition(to * rate))

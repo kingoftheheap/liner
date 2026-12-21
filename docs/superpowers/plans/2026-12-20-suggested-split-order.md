@@ -11,6 +11,8 @@
 **Spec:** `docs/superpowers/specs/2026-12-20-suggested-split-order-design.md`
 
 > **Changed after the build (owner, 2026-12-20):** a suggested order needs no "This order is right" tick; the screen shows the evidence and says to listen after splitting. The spec has the current wording; the tasks below are kept as built.
+>
+> **Changed after QA (2026-12-20):** nothing is suggested when another order, with its one worst cut left out, is as even as the best (spec, rule 5).
 
 ## Global Constraints
 

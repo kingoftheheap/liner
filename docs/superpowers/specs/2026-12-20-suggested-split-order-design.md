@@ -29,6 +29,23 @@ Tested 2026-12-20, read-only, books labelled by letter only:
 
 The case is rare: of 21 books in the owner's folder, 1 comes as long parts.
 
+### Chapters that run on (added after QA, 2026-12-20)
+
+A chapter can start with no pause before it (music across the start, a tight edit). Its cut
+then finds nothing, or a pause between two sentences, so the right order is out or looks
+uneven, and a wrong order could be suggested. Tested with every order of each book:
+
+| Books | Without rule 5: right / wrong / none | With it |
+|---|---|---|
+| 1,090 made-up, one chapter runs on (12 to 24 s chapters) | 105 / 52 / 933 | 31 / 0 / 1,059 |
+| 120 made-up, every chapter after a pause (same lengths) | 46 / 0 / 74 | 9 / 0 / 111 |
+| 72 made-up splits of 6 real books | 56 / 0 / 16 | 56 / 0 / 16 |
+| The real 6-part book | right | right |
+
+Counting only orders with a missing pause as rivals still left 13 wrong. The cost is fewer
+suggestions when a single cut tells two orders apart: one of two 8-part splits of a real book
+lost its (right) suggestion that way.
+
 ## Approaches
 
 - **A. Suggest on the split screen (chosen).** When the order is unknown, the split screen
@@ -56,10 +73,12 @@ order, nothing changes.
    **the next order's is at least 0.5 s larger**, there are at least 3 chapter cuts, and a second
    valid order exists. Otherwise no suggestion. (Both thresholds are
    my call from the numbers above: right orders were at most 0.91 s, gaps at least 0.83 s.)
-5. Searching every order is too slow past 6 parts (7 parts took minutes). What a window holds
+5. Nothing is suggested when any other order, with its one worst cut left out, is as even as
+   the best (needs at least 4 cuts, so that 3 are left). See "Chapters that run on" below.
+6. Searching every order is too slow past 6 parts (7 parts took minutes). What a window holds
    depends only on which files come before it and which file it falls in, so loudness and
-   pause results are cached by that, and the search stops extending an order once its spread
-   is already worse than the second best so far. The builder picks the exact search; the
+   pause results are cached by that, and the search stops extending an order once it can no
+   longer be the best, the next best or a rival under rule 5. The builder picks the exact search; the
    result must equal trying every order.
 
 **What the person sees.** While searching, the progress bar reads "Working out the order…";
@@ -83,7 +102,8 @@ long book on an M-series Mac; if it can't, the limit drops to the largest count 
 
 - Package: the split fixtures' parts, renamed out of order, give back the right order; a case
   with no pauses (or two orders within 0.5 s) gives no suggestion; the faster search returns
-  the same order as trying every order on the fixtures.
+  the same order as trying every order on the fixtures and on made-up 6-part books; a book
+  with a chapter that runs on never gives a wrong order.
 - App: an unknown order with a suggestion plans the split in the suggested order.
 - Hand check (added to `docs/split-by-chapters-computer-use.md`): a scrambled copy of a
   long-part book shows the suggested order and the orange message, and the new files start at
