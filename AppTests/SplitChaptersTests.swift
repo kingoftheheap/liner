@@ -132,8 +132,82 @@ import Testing
         }
         await s.model.openFolder(renamed[0].deletingLastPathComponent())
         let untagged = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
-        #expect(untagged.orderedFiles.map(\.lastPathComponent) == names.sorted().map { "\($0).mp3" })
+        #expect(untagged.orderedFiles.map(\.lastPathComponent) == names.sorted()
+            .map { "\($0).mp3" })
         #expect(!s.model.fileOrderIsKnown(untagged.orderedFiles))
+    }
+
+    /// Renames the parts to random names (parts 1, 3, 4, 2 in name order) and clears Track.
+    private func scramble(_ s: Setup,
+                          names: [String] = ["kuoemkqv", "ceqlsmek", "oisxtjbn", "rksufdkj"])
+        async throws -> [URL]
+    {
+        let parts = [2, 0, 3, 1]
+        var renamed = [URL](repeating: s.files[0], count: 4)
+        for (name, part) in zip(names, parts) {
+            let folder = s.files[part].deletingLastPathComponent()
+            let new = folder.appendingPathComponent("\(name).mp3")
+            try FileManager.default.moveItem(at: s.files[part], to: new)
+            try TagWriter.update(path: new.path, backup: nil) { file in
+                file.setValues([], forKey: TagKey.track)
+            }
+            renamed[part] = new
+        }
+        await s.model.openFolder(renamed[0].deletingLastPathComponent())
+        return renamed
+    }
+
+    @Test func scrambledPartsGetASuggestedOrder() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let inOrder = try await scramble(s)
+        let files = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+            .orderedFiles
+        #expect(!s.model.fileOrderIsKnown(files))
+        let suggested = try await s.model.suggestSplitOrder(s.release, files: files) { _ in }
+        #expect(suggested?.files.map(\.lastPathComponent) == inOrder.map(\.lastPathComponent))
+        let order = try #require(suggested?.files)
+        let plan = try await s.model.planSplit(s.release, files: order) { _ in }
+        #expect(plan.parts.count == 4)
+    }
+
+    @Test func aKnownOrderGetsNoSuggestion() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let suggested = try await s.model.suggestSplitOrder(s.release, files: s.files) { _ in }
+        #expect(suggested == nil)
+    }
+
+    @Test func unsavedEditsRefuseTheSuggestion() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        _ = try await scramble(s)
+        let files = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+            .orderedFiles
+        s.model.setField(TagKey.title, value: "Changed", targets: [files[0]])
+        #expect(s.model.canSave)
+        await #expect(throws: SplitRefusal.unsavedEdits) {
+            _ = try await s.model.suggestSplitOrder(s.release, files: files) { _ in }
+        }
+    }
+
+    @Test func namesEndingInDifferentNumbersGetNoSuggestion() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let renamed = try await scramble(s, names: ["a3", "b1", "c4", "d2"])
+        let scrambled = Array(renamed.reversed()) // 4, 3, 2, 1 by their numbers
+        let suggested = try await s.model.suggestSplitOrder(s.release, files: scrambled) { _ in }
+        #expect(suggested == nil)
+    }
+
+    @Test func moreThanEightFilesGetNoSuggestion() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let renamed = try await scramble(s)
+        let folder = renamed[0].deletingLastPathComponent()
+        let nine = renamed + (0 ..< 5).map { folder.appendingPathComponent("missing\($0).mp3") }
+        let suggested = try await s.model.suggestSplitOrder(s.release, files: nine) { _ in }
+        #expect(suggested == nil)
     }
 
     @Test func splitIsOfferedOnlyForAudiobooksWithChapterLengths() async throws {

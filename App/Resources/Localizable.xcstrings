@@ -674,6 +674,16 @@
     "Import from Filename" : {},
     "Import Saved Edits…" : {},
     "Imported %@." : {},
+    "In this order every chapter cut lands in a pause, and the cuts move by the same amount to within %@ s. In the next best order they differ by %@ s." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In this order every chapter cut lands in a pause, and the cuts move by the same amount to within %1$@ s. In the next best order they differ by %2$@ s."
+          }
+        }
+      }
+    },
     "Include %@" : {},
     "Include cover art" : {},
     "Include subfolders" : {},
@@ -1039,6 +1049,7 @@
     "the file could not be opened" : {},
     "the file could not be saved (it may be read-only, out of space, or an unsupported/corrupt format)" : {},
     "The file is too large to be saved edits." : {},
+    "The file names and Track tags don't give an order, so it was worked out from where the chapter cuts land. After splitting, listen to the start of a few new files; if a chapter starts in the wrong place, delete the new folder." : {},
     "The file names and Track tags don't give an order, so these are sorted by name. In the wrong order, every chapter would be cut in the wrong place." : {},
     "The file names don't give an order, so each file was matched to the chapter of the same length." : {},
     "The files differ in format, sample rate or channels." : {},
@@ -1128,6 +1139,7 @@
     "What I tag most" : {},
     "Whole field only" : {},
     "Width %lld" : {},
+    "Working out the order…" : {},
     "Write as n/total (e.g. 03/12)" : {},
     "Write disc as n/total" : {},
     "Writing the new files…" : {},
