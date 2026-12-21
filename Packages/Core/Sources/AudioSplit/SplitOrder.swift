@@ -14,13 +14,24 @@ public enum SplitOrder {
     /// With fewer chapter cuts than this, too many orders fit by chance.
     static let minCuts = 3
 
-    /// The files in the order that fits the chapter list clearly better than any other, or
+    /// A suggested order and the evidence for it.
+    public struct Suggestion: Sendable, Equatable {
+        /// The files in the suggested order.
+        public let files: [URL]
+        /// How much the cuts' moves differ in this order, in seconds.
+        public let spread: Double
+        /// The same for the next best order.
+        public let nextSpread: Double
+    }
+
+    /// The order that fits the chapter list clearly better than any other, or
     /// nil when there are fewer than 2 or more than `maxFiles` files, fewer than `minCuts`
     /// chapter cuts, only one valid order, or no order clearly wins.
     /// Throws what `ChapterSplitter.plan` throws, and `CancellationError` when cancelled.
     public static func suggest(files: [URL], chapters: [SplitChapter], introMs: Int = 0,
                                outroMs: Int = 0,
-                               progress: @Sendable (Double) -> Void = { _ in }) throws -> [URL]?
+                               progress: @Sendable (Double) -> Void = { _ in }) throws
+        -> Suggestion?
     {
         guard (2 ... maxFiles).contains(files.count),
               chapters.count - 1 >= minCuts else { return nil }
@@ -33,9 +44,10 @@ public enum SplitOrder {
         )
         var search = Search(sources: sources, schedule: schedule)
         try search.run(progress: progress)
-        guard let best = search.best,
-              isClear(best: best.spread, next: search.second?.spread) else { return nil }
-        return best.order.map { files[$0] }
+        guard let best = search.best, let next = search.second,
+              isClear(best: best.spread, next: next.spread) else { return nil }
+        return Suggestion(files: best.order.map { files[$0] }, spread: best.spread,
+                          nextSpread: next.spread)
     }
 
     /// Whether the best spread is small enough and the next one far enough behind. With no

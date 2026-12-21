@@ -33,8 +33,8 @@ The case is rare: of 21 books in the owner's folder, 1 comes as long parts.
 
 - **A. Suggest on the split screen (chosen).** When the order is unknown, the split screen
   works out the order with the smallest spread and lists the files in it. Nothing is written
-  until the person ticks "This order is right" and splits; the new files are next to the
-  originals, which are not changed.
+  until the person splits; the new files go in a new folder, and the originals are not
+  changed.
 - **B. Also write Track numbers in Get Tags from the suggestion.** Rejected: a wrong
   suggestion would be saved as tags and later count as a known order, the problem #66 fixed.
 
@@ -66,9 +66,14 @@ order, nothing changes.
 Cancel and Back work as now. Then:
 
 - **Suggestion found:** "Joining, in this order:" lists the suggested order. The red warning is
-  replaced by an orange one: "The file names and Track tags don't give an order. This order was
-  worked out from where the chapter cuts land — listen to the start of a few new files to
-  check." "This order is right" must still be ticked before Split.
+  replaced by an orange one: "The file names and Track tags don't give an order, so it was
+  worked out from where the chapter cuts land. After splitting, listen to the start of a few
+  new files; if a chapter starts in the wrong place, delete the new folder." Below it, the
+  evidence: how evenly the cuts move in this order and in the next best one. There is no
+  "This order is right" box: Liner can't play audio (out of scope), so the person can only
+  check by listening after splitting, and a tick before that would be a guess (owner's
+  decision, 2026-12-20, after trying it). Splitting only writes a new folder, so a wrong
+  order costs a deleted folder.
 - **No suggestion:** as today (name order, red warning, tick box).
 
 **Speed limit.** The search must be cancellable and finish in about 10 s for 8 parts of a
@@ -79,8 +84,7 @@ long book on an M-series Mac; if it can't, the limit drops to the largest count 
 - Package: the split fixtures' parts, renamed out of order, give back the right order; a case
   with no pauses (or two orders within 0.5 s) gives no suggestion; the faster search returns
   the same order as trying every order on the fixtures.
-- App: an unknown order with a suggestion plans the split in the suggested order and still
-  needs the tick.
+- App: an unknown order with a suggestion plans the split in the suggested order.
 - Hand check (added to `docs/split-by-chapters-computer-use.md`): a scrambled copy of a
   long-part book shows the suggested order and the orange message, and the new files start at
   their chapters.

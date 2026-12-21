@@ -23,7 +23,7 @@ func scrambledPartsGiveBackTheirOrder(kind: String) throws {
     let files = try Book.files(kind)
     for order in [[3, 1, 0, 2], [1, 0, 3, 2], [2, 3, 1, 0]] {
         #expect(try SplitOrder.suggest(files: order.map { files[$0] },
-                                       chapters: Book.chapters) == files)
+                                       chapters: Book.chapters)?.files == files)
     }
 }
 
@@ -73,7 +73,12 @@ private func permutations(_ items: [Int]) -> [[Int]] {
     #expect((spreads.dropFirst().first?.spread ?? 0) > 1.5)
 
     let scrambled = [2, 0, 3, 1].map { files[$0] }
-    #expect(try SplitOrder.suggest(files: scrambled, chapters: Book.chapters) == files)
+    let suggestion = try #require(try SplitOrder.suggest(files: scrambled,
+                                                         chapters: Book.chapters))
+    #expect(suggestion.files == files)
+    // The evidence shown on the split screen is the search's own best and next spreads.
+    #expect(abs(suggestion.spread - (spreads.first?.spread ?? 0)) < 0.02)
+    #expect(abs(suggestion.nextSpread - (spreads.dropFirst().first?.spread ?? 0)) < 0.02)
 }
 
 @Test func onlyAClearWinnerIsSuggested() {

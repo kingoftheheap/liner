@@ -165,8 +165,9 @@ import Testing
             .orderedFiles
         #expect(!s.model.fileOrderIsKnown(files))
         let suggested = try await s.model.suggestSplitOrder(s.release, files: files) { _ in }
-        #expect(suggested?.map(\.lastPathComponent) == inOrder.map(\.lastPathComponent))
-        let plan = try await s.model.planSplit(s.release, files: #require(suggested)) { _ in }
+        #expect(suggested?.files.map(\.lastPathComponent) == inOrder.map(\.lastPathComponent))
+        let order = try #require(suggested?.files)
+        let plan = try await s.model.planSplit(s.release, files: order) { _ in }
         #expect(plan.parts.count == 4)
     }
 

@@ -22,7 +22,7 @@ struct SplitChaptersView: View {
     @State private var orderIsKnown = true
     @State private var orderConfirmed = false
     @State private var order: [URL]
-    @State private var suggested = false
+    @State private var suggestion: SplitOrder.Suggestion?
     @State private var isSuggesting = false
 
     init(model: LibraryModel, release: SourceRelease, files: [URL],
@@ -53,12 +53,17 @@ struct SplitChaptersView: View {
             .help(order.map(\.lastPathComponent).joined(separator: "\n"))
 
             if !orderIsKnown, plan != nil {
-                if suggested {
+                if let suggestion {
                     Label(
-                        "The file names and Track tags don't give an order. This order was worked out from where the chapter cuts land — listen to the start of a few new files to check.",
+                        "The file names and Track tags don't give an order, so it was worked out from where the chapter cuts land. After splitting, listen to the start of a few new files; if a chapter starts in the wrong place, delete the new folder.",
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.callout).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Text(
+                        "In this order every chapter cut lands in a pause, and the cuts move by the same amount to within \(suggestion.spread, format: .number.precision(.fractionLength(1))) s. In the next best order they differ by \(suggestion.nextSpread, format: .number.precision(.fractionLength(1))) s."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Label(
@@ -67,11 +72,12 @@ struct SplitChaptersView: View {
                     )
                     .font(.callout).foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
+                    // Name order has no evidence behind it, so it is confirmed before splitting.
+                    Toggle("This order is right", isOn: $orderConfirmed).disabled(isSplitting)
+                        .help(
+                            "If it isn't, go back, cancel, and number the files in the Track field first."
+                        )
                 }
-                Toggle("This order is right", isOn: $orderConfirmed).disabled(isSplitting)
-                    .help(
-                        "If it isn't, go back, cancel, and number the files in the Track field first."
-                    )
             }
 
             if let errorText {
@@ -170,7 +176,8 @@ struct SplitChaptersView: View {
                 .keyboardShortcut(.cancelAction)
             Button("Split", action: split)
                 .keyboardShortcut(.defaultAction)
-                .disabled(plan == nil || isSplitting || !(orderIsKnown || orderConfirmed))
+                .disabled(plan == nil || isSplitting
+                    || !(orderIsKnown || suggestion != nil || orderConfirmed))
         }
     }
 
@@ -185,8 +192,8 @@ struct SplitChaptersView: View {
                     let result = try await model.suggestSplitOrder(release, files: files) { value in
                         Task { @MainActor in progress = value }
                     }
-                    order = result ?? files
-                    suggested = result != nil
+                    order = result?.files ?? files
+                    suggestion = result
                     progress = 0
                     folder = LibraryModel.splitFolder(for: release, files: order)
                 }

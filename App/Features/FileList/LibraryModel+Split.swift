@@ -38,7 +38,8 @@ extension LibraryModel {
     /// An order for `files` worked out from the chapter cuts, when neither tags nor names give
     /// one (#68). Nil when the order is known, there are too many files, or no order stands out.
     func suggestSplitOrder(_ release: SourceRelease, files: [URL],
-                           progress: @escaping @Sendable (Double) -> Void) async throws -> [URL]?
+                           progress: @escaping @Sendable (Double) -> Void) async throws
+        -> SplitOrder.Suggestion?
     {
         guard !canSave else { throw SplitRefusal.unsavedEdits }
         guard (2 ... SplitOrder.maxFiles).contains(files.count),

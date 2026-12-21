@@ -64,7 +64,7 @@ E2. Copy `book` to a folder named after the book, rename its files to random let
 **Expect:** a red warning says the file names and Track tags don't give an order. **Split** is off until **This order is right** is ticked.
 
 E3. Copy a long-part book (parts that cut across chapters) to `ManualTest/`, rename the parts to random letters, and clear their Track tags. Open it, Get Tags, pick the book, **Split by chapters…**.
-**Expect:** "Working out the order…" first, then the right order and an orange note (instead of the red one). **Split** is off until **This order is right** is ticked, and each new file starts at its chapter.
+**Expect:** "Working out the order…" first, then the right order, an orange note (instead of the red one) saying to listen after splitting, and a line giving how evenly the cuts move in this order and the next best. No **This order is right** box; **Split** is on. Each new file starts at its chapter.
 
 ## Results
 
