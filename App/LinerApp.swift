@@ -55,6 +55,10 @@ struct LinerApp: App {
         }
         .windowToolbarStyle(.unified)
         .commands {
+            // The system's About item lacks the licence and source credits (GPL-3.0).
+            CommandGroup(replacing: .appInfo) {
+                Button("About Liner") { AboutPanel.show() }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") { presentOpenFolder(model) }
                     .keyboardShortcut("o", modifiers: .command)

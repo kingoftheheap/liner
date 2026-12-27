@@ -38,6 +38,8 @@ targets:
         CFBundleShortVersionString: "1.1"
         CFBundleVersion: "2"
         NSHighResolutionCapable: true
+        # Shown in the About window and Finder's Get Info.
+        NSHumanReadableCopyright: "Copyright © 2026 kingoftheheap. Free software under the GPL-3.0."
     dependencies:
       - package: Core
         product: TagKit
