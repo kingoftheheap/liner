@@ -11,7 +11,9 @@ A native macOS tag editor (Mp3tag-style) for Apple Silicon. Edits tags and cover
 
 ## Install
 
-1. Open `Liner.dmg` and drag **Liner** onto **Applications**.
+1. Download `Liner.dmg` from the
+   [latest release](https://github.com/kingoftheheap/liner/releases/latest), open it, and
+   drag **Liner** onto **Applications**.
 2. Open Liner from Applications. macOS blocks it the first time; close that message.
 3. Open **System Settings ▸ Privacy & Security**, scroll to **Security**, and click
    **Open Anyway** next to the message about Liner. Confirm with your password or Touch ID.
