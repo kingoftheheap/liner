@@ -35,8 +35,8 @@ targets:
         LSMinimumSystemVersion: "15.0"
         CFBundleDisplayName: Liner
         # Keep equal to MetaCore.version; raise the build number with each release.
-        CFBundleShortVersionString: "1.1"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "1.1.1"
+        CFBundleVersion: "3"
         NSHighResolutionCapable: true
         # Shown in the About window and Finder's Get Info.
         NSHumanReadableCopyright: "Copyright © 2026 kingoftheheap. Free software under the GPL-3.0."
