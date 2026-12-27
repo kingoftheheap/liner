@@ -146,4 +146,6 @@ Copyright (C) 2026 kingoftheheap.
 
 Liner includes TagLib (GNU LGPL 2.1) and UTF8-CPP (Boost Software License 1.0); see
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Both files are also inside the app
-(`Liner.app/Contents/Resources`) and on the disk image.
+(`Liner.app/Contents/Resources`) and on the disk image. Each release on the
+[Releases page](https://github.com/kingoftheheap/liner/releases) also carries the exact
+TagLib source built into it, UTF8-CPP included (`taglib-<version>-source.tar.gz`).

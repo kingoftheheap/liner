@@ -13,6 +13,9 @@ GNU Lesser General Public License version 2.1, whose text (TagLib's COPYING.LGPL
 follows. TagLib is built unmodified from its source by scripts/bootstrap.sh and
 linked into Liner; Liner's complete source, including that script, is at
 https://github.com/kingoftheheap/liner, so Liner can be rebuilt with a modified TagLib.
+The exact TagLib source built into each Liner release, UTF8-CPP included, is attached
+to that release as taglib-2.3.2-source.tar.gz:
+https://github.com/kingoftheheap/liner/releases
 
                   GNU LESSER GENERAL PUBLIC LICENSE
                        Version 2.1, February 1999
