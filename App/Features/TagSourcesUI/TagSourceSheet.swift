@@ -477,10 +477,16 @@ struct TagSourceSheet: View {
     }
 
     private func modeMessage(_ plan: MatchPlan) -> String? {
-        switch plan.mode {
+        Self.modeMessage(plan.mode, orderIsKnown: model.fileOrderIsKnown(plan.orderedFiles))
+    }
+
+    /// The preview's note for a match mode; `orderIsKnown` is read only for files that
+    /// don't line up.
+    static func modeMessage(_ mode: MatchMode, orderIsKnown: @autoclosure () -> Bool) -> String? {
+        switch mode {
         case .bookLevelOnly(.noChapters):
             String(localized: "No chapter list available for this book.")
-        case .bookLevelOnly(.chaptersDoNotFit) where !model.fileOrderIsKnown(plan.orderedFiles):
+        case .bookLevelOnly(.chaptersDoNotFit) where !orderIsKnown():
             String(
                 localized: "These files don't line up with the book's chapters, and their names and Track tags don't give an order — only book details will be written."
             )
@@ -489,7 +495,10 @@ struct TagSourceSheet: View {
                 localized: "These files don't line up with the book's chapters — only book details and track order will be written."
             )
         case .byChapterGroups:
-            String(localized: "Each file holds several chapters.")
+            // The titles name chapter ranges and no warning shows, so say why and what to do.
+            String(
+                localized: "Each file holds several chapters, so its title names the first and last, like “Chapter 5 – Chapter 8”. To make one file per chapter, use Split by chapters below."
+            )
         case .byLength:
             String(
                 localized: "The file names don't give an order, so each file was matched to the chapter of the same length."
