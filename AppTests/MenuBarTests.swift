@@ -21,6 +21,14 @@ import Testing
 }
 
 @MainActor
+@Test func aboutItemOpensLinersOwnPanel() async throws {
+    let app = try #require(try await mainMenu().items.first?.submenu)
+    let about = try #require(app.item(withTitle: "About Liner"))
+    // The system's own item opens the panel without the licence and source credits.
+    #expect(about.action != #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+}
+
+@MainActor
 @Test func editMenuHoldsLinerItems() async throws {
     let edit = try #require(try await mainMenu().item(withTitle: "Edit")?.submenu)
     let titles = Set(allItems(edit).map(\.title))
