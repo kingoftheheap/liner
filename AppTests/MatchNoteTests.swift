@@ -25,3 +25,13 @@ import Testing
     #expect(TagSourceSheet.modeMessage(.byLength, orderIsKnown: false) ==
         "The file names don't give an order, so each file was matched to the chapter of the same length.")
 }
+
+/// Red: files that don't line up (a warning), and files holding several chapters, whose
+/// range titles are easy to misread (user request, PR #76).
+@MainActor
+@Test func chapterRangeAndMisalignedNotesAreRed() {
+    #expect(TagSourceSheet.noteIsRed(.byChapterGroups))
+    #expect(TagSourceSheet.noteIsRed(.bookLevelOnly(.chaptersDoNotFit)))
+    #expect(!TagSourceSheet.noteIsRed(.bookLevelOnly(.noChapters)))
+    #expect(!TagSourceSheet.noteIsRed(.byLength))
+}

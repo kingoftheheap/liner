@@ -309,14 +309,16 @@ struct TagSourceSheet: View {
                 }
 
                 if let message = modeMessage(plan) {
-                    // Files that don't line up are a warning; the other messages are notes.
+                    // Files that don't line up are a warning (triangle); the others are notes.
                     let isWarning = plan.mode == .bookLevelOnly(.chaptersDoNotFit)
                     Label(
                         message,
                         systemImage: isWarning ? "exclamationmark.triangle" : "info.circle"
                     )
                     .font(.callout)
-                    .foregroundStyle(isWarning ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(
+                        Self.noteIsRed(plan.mode) ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary)
+                    )
                 }
 
                 if LibraryModel.canSplit(release, plan: plan) {
@@ -478,6 +480,12 @@ struct TagSourceSheet: View {
 
     private func modeMessage(_ plan: MatchPlan) -> String? {
         Self.modeMessage(plan.mode, orderIsKnown: model.fileOrderIsKnown(plan.orderedFiles))
+    }
+
+    /// Red for files that don't line up, and for chapter-range titles, which are easy to
+    /// misread as wrong; the other notes are grey.
+    static func noteIsRed(_ mode: MatchMode) -> Bool {
+        mode == .bookLevelOnly(.chaptersDoNotFit) || mode == .byChapterGroups
     }
 
     /// The preview's note for a match mode; `orderIsKnown` is read only for files that
