@@ -32,7 +32,7 @@ Needs internet (Audible US catalog). Work on a copy of the sample audiobook fold
 
 1. Put a book's download parts (each part several whole chapters, e.g. 13 parts for a 39-chapter book) in a new folder, with names that sort in part order, and open it.
 2. Select all files, Get Tags, Audible, search, pick the book.
-3. Expect: the note "Each file holds several chapters.", one row per file with a ticked checkbox, titles like "Opening Credits – Chapter 1" (a part holding one chapter shows just that title), and matching "file / chapters" lengths.
+3. Expect: the note "Each file holds several chapters, so its title names the first and last, like “Chapter 5 – Chapter 8”. To make one file per chapter, use Split by chapters below.", one row per file with a ticked checkbox, titles like "Opening Credits – Chapter 1" (a part holding one chapter shows just that title), and matching "file / chapters" lengths.
 4. Click "Apply", press Cmd+S. Check Title and Track (1 to n) on the first, a middle, and the last file.
 5. Shuffle the file names so they no longer sort in part order, reopen the folder, and Get Tags again. Expect: the message "These files don't line up with the book's chapters — only book details and track order will be written." and no paired rows.
 
