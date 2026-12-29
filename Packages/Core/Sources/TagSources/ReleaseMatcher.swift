@@ -173,16 +173,27 @@ public enum ReleaseMatcher {
                 unmatchedTracks.append(sourceTrack)
             }
         } else {
+            // Music only: an audiobook's Track numbers come from list position, so its
+            // titles must keep list order too.
             let sortedTracks = release.tracks.sorted(by: { $0.position < $1.position })
-            let count = min(files.count, sortedTracks.count)
+            let byName = release.isAudiobook ? [:] : nameMatches(listFiles, sortedTracks)
+            for (file, track) in byName {
+                pairs.append(makePair(file: listFiles[file], track: sortedTracks[track]))
+            }
+            // Files whose names match no track take the tracks left over, in list order.
+            let usedTracks = Set(byName.values)
+            let leftFiles = listFiles.indices.filter { byName[$0] == nil }
+            let leftTracks = sortedTracks.indices.filter { !usedTracks.contains($0) }
+            let count = min(leftFiles.count, leftTracks.count)
             for index in 0 ..< count {
-                pairs.append(makePair(file: listFiles[index], track: sortedTracks[index]))
+                pairs.append(makePair(file: listFiles[leftFiles[index]],
+                                      track: sortedTracks[leftTracks[index]]))
             }
-            if listFiles.count > count {
-                unmatchedFiles = listFiles[count...].map(\.url)
-            }
-            if sortedTracks.count > count {
-                unmatchedTracks = Array(sortedTracks[count...])
+            unmatchedFiles = leftFiles.dropFirst(count).map { listFiles[$0].url }
+            unmatchedTracks = leftTracks.dropFirst(count).map { sortedTracks[$0] }
+            if !byName.isEmpty {
+                orderedFiles = pairs.sorted { $0.track.position < $1.track.position }
+                    .map(\.fileURL) + unmatchedFiles
             }
         }
 
@@ -721,13 +732,90 @@ public enum ReleaseMatcher {
     }
 
     private static func makePair(file: LoadedTrack, track: SourceTrack) -> MatchPair {
-        let fileTitle = file.tags.first(TagKey.title) ?? ""
-        return MatchPair(
+        MatchPair(
             fileURL: file.url,
             track: track,
-            confidence: similarity(fileTitle, track.title),
+            confidence: nameSimilarity(file, track.title),
             fits: nil
         )
+    }
+
+    // MARK: - Names
+
+    /// A file whose name scores at least this against a track's title is paired with it
+    /// before list order is used.
+    static let nameMatchThreshold = 0.8
+
+    /// File index -> track index, for each file whose name matches a track's title, best
+    /// scores first, so no file or track is used twice.
+    private static func nameMatches(_ files: [LoadedTrack], _ tracks: [SourceTrack]) -> [Int: Int] {
+        var candidates: [(score: Double, file: Int, track: Int)] = []
+        for (fileIndex, file) in files.enumerated() {
+            for (trackIndex, track) in tracks.enumerated() {
+                let score = nameSimilarity(file, track.title)
+                if score >= nameMatchThreshold {
+                    candidates.append((score, fileIndex, trackIndex))
+                }
+            }
+        }
+        candidates.sort {
+            if $0.score != $1.score { return $0.score > $1.score }
+            if $0.file != $1.file { return $0.file < $1.file }
+            return $0.track < $1.track
+        }
+        var matches: [Int: Int] = [:]
+        var usedTracks: Set<Int> = []
+        for candidate in candidates
+            where matches[candidate.file] == nil && !usedTracks.contains(candidate.track)
+        {
+            matches[candidate.file] = candidate.track
+            usedTracks.insert(candidate.track)
+        }
+        return matches
+    }
+
+    /// How closely the file's Title tag, or its file name when it has no Title, matches
+    /// `title`: 0.5 when either is blank.
+    private static func nameSimilarity(_ file: LoadedTrack, _ title: String) -> Double {
+        let tagTitle = (file.tags.first(TagKey.title) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let names = tagTitle.isEmpty ? fileNameCandidates(file.url) : [tagTitle]
+        let wanted = normalizedName(title)
+        return names.map { similarity(normalizedName($0), wanted) }.max() ?? 0.5
+    }
+
+    /// The file name without its extension, without a leading track number ("07 - Home"),
+    /// and the part after its last " - " ("Artist - Home").
+    private static func fileNameCandidates(_ url: URL) -> [String] {
+        let stem = url.deletingPathExtension().lastPathComponent
+        let unnumbered = stem.replacingOccurrences(
+            of: #"^\s*\d{1,3}(\s*[-._)]\s*|\s+)"#, with: "", options: .regularExpression
+        )
+        var names = [stem, unnumbered]
+        if let range = unnumbered.range(of: " - ", options: .backwards) {
+            names.append(String(unnumbered[range.upperBound...]))
+        }
+        return names
+    }
+
+    /// Lowercased, without accents or apostrophes, other punctuation as single spaces.
+    private static func normalizedName(_ text: String) -> String {
+        let folded = text.folding(
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil
+        ).lowercased()
+        var result = ""
+        var lastWasSpace = true
+        for character in folded {
+            if character == "'" || character == "\u{2019}" { continue }
+            if character.isLetter || character.isNumber {
+                result.append(character)
+                lastWasSpace = false
+            } else if !lastWasSpace {
+                result.append(" ")
+                lastWasSpace = true
+            }
+        }
+        return result.trimmingCharacters(in: .whitespaces)
     }
 
     private static func similarity(_ a: String, _ b: String) -> Double {
