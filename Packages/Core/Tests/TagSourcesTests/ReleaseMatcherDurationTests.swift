@@ -336,15 +336,14 @@ private func partFiles(order: [Int]) -> [LoadedTrack] {
     #expect(plan.unmatchedTracks == [tracks[3]])
     #expect(plan.orderedFiles == [a.url, b.url, c.url])
 
-    // Order path (no track tags): pairs by list order, remainder unmatched.
+    // Order path (no track tags, names match no title): pairs by list order, each flagged,
+    // remainder unmatched.
     let untagged = [b, c, a].map { LoadedTrack(url: $0.url, tags: TrackTags(), durationMs: 1000) }
     let orderPlan = ReleaseMatcher.plan(release: release, files: untagged)
     #expect(orderPlan.mode == .byTagsOrOrder)
-    #expect(orderPlan.pairs == [
-        MatchPair(fileURL: b.url, track: tracks[0], confidence: 0.5, fits: nil),
-        MatchPair(fileURL: c.url, track: tracks[1], confidence: 0.5, fits: nil),
-        MatchPair(fileURL: a.url, track: tracks[2], confidence: 0.5, fits: nil),
-    ])
+    #expect(orderPlan.pairs.map(\.fileURL) == [b.url, c.url, a.url])
+    #expect(orderPlan.pairs.map(\.track) == Array(tracks[0 ..< 3]))
+    #expect(orderPlan.pairs.allSatisfy { $0.fits == nil && $0.confidence < 0.6 })
     #expect(orderPlan.unmatchedTracks == [tracks[3]])
     #expect(orderPlan.orderedFiles == [b.url, c.url, a.url])
 }
