@@ -77,6 +77,12 @@ enum CountText {
         String(localized: "\(n) candidates parsed.")
     }
 
+    /// Get Tags search result: how many of the open files its song list names,
+    /// "Matches 11 of your 12 files".
+    static func matchesFiles(_ found: Int, of total: Int) -> String {
+        String(localized: "Matches \(found) of your \(total) files")
+    }
+
     /// Get Tags search result: "1 track" / "12 tracks".
     static func tracks(_ n: Int) -> String {
         String(localized: "\(n) tracks")

@@ -30,6 +30,14 @@ struct TagSourceSheet: View {
     /// In-flight lookups, cancelled on dismiss and when a new one replaces them.
     @State private var searchTask: Task<Void, Never>?
     @State private var releaseTask: Task<Void, Never>?
+    /// Looks up the first results' song lists after a search (`EditionCheck`).
+    @State private var editionTask: Task<Void, Never>?
+    /// Per result id: how many of the files its song list names, and the release looked up
+    /// (reused when that result is picked).
+    @State private var foundCounts: [String: Int] = [:]
+    @State private var checkedReleases: [String: SourceRelease] = [:]
+    /// Results still waiting for their song list.
+    @State private var pendingEditionIDs: Set<String> = []
     @State private var query = ""
     @FocusState private var searchFocused: Bool
     @State private var results: [SourceSearchResult] = []
@@ -162,6 +170,43 @@ struct TagSourceSheet: View {
     private func cancelLookups() {
         searchTask?.cancel()
         releaseTask?.cancel()
+        stopEditionCheck()
+    }
+
+    /// The files Get Tags will tag.
+    private var fileCount: Int {
+        model.actionTargets.count
+    }
+
+    /// Green when a result's song list names every file.
+    private func matchColor(_ found: Int) -> Color {
+        found == fileCount ? .green : .secondary
+    }
+
+    private func stopEditionCheck() {
+        editionTask?.cancel()
+        pendingEditionIDs = []
+    }
+
+    /// Looks up the song lists of the first results not yet checked, one at a time, so each
+    /// can say how many of the files it names. Not for audiobooks: chapter titles don't
+    /// match file names.
+    private func startEditionCheck() {
+        stopEditionCheck()
+        let files = model.actionTargets
+        guard let source, source.id != "audible", !files.isEmpty else { return }
+        let ids = results.prefix(EditionCheck.limit).map(\.id).filter { foundCounts[$0] == nil }
+        guard !ids.isEmpty else { return }
+        pendingEditionIDs = Set(ids)
+        editionTask = Task {
+            await EditionCheck
+                .run(resultIDs: ids, source: source, files: files) { id, release, found in
+                    foundCounts[id] = found
+                    checkedReleases[id] = release
+                    pendingEditionIDs.remove(id)
+                }
+            if !Task.isCancelled { pendingEditionIDs = [] }
+        }
     }
 
     private func runSearch() {
@@ -171,12 +216,18 @@ struct TagSourceSheet: View {
         isLoading = true
         let text = query
         searchTask?.cancel()
+        stopEditionCheck()
+        foundCounts = [:]
+        checkedReleases = [:]
         searchTask = Task {
             do {
                 let found = try await source.search(text)
                 isLoading = false
-                results = found
+                results = SourceSearchResult.matchingFileCountFirst(
+                    found, fileCount: model.actionTargets.count
+                )
                 phase = .results
+                startEditionCheck()
             } catch is CancellationError {
                 isLoading = false
             } catch {
@@ -218,6 +269,23 @@ struct TagSourceSheet: View {
                                         Text(result.artist)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
+                                        if let found = foundCounts[result.id] {
+                                            Text(CountText.matchesFiles(found, of: fileCount))
+                                                .font(.caption)
+                                                .foregroundStyle(matchColor(found))
+                                        } else if result.matchesFileCount(fileCount) {
+                                            Label(
+                                                "Same number of tracks as your files",
+                                                systemImage: "checkmark.circle"
+                                            )
+                                            .font(.caption)
+                                            .foregroundStyle(.green)
+                                        }
+                                        if pendingEditionIDs.contains(result.id) {
+                                            Text("Checking songs…")
+                                                .font(.caption)
+                                                .foregroundStyle(.tertiary)
+                                        }
                                     }
                                     Spacer()
                                     if let date = result.date {
@@ -261,9 +329,14 @@ struct TagSourceSheet: View {
         loadingLabel = String(localized: "Loading release…")
         isLoading = true
         releaseTask?.cancel()
+        // The pick's own lookup shouldn't wait behind the song-list checks.
+        stopEditionCheck()
+        let checked = checkedReleases[result.id]
         releaseTask = Task {
             do {
-                let fetchedRelease = try await source.release(result.id)
+                let fetchedRelease = if let checked { checked } else {
+                    try await source.release(result.id)
+                }
                 let art = (includeCover && fetchedRelease.coverArtAvailable)
                     ? try? await source.coverArt(releaseID: fetchedRelease.id)
                     : nil
@@ -412,7 +485,10 @@ struct TagSourceSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Back") { phase = .results }
+                    Button("Back") {
+                        phase = .results
+                        startEditionCheck()
+                    }
                     Button("Cancel", role: .cancel) { cancelLookups(); dismiss() }
                         .keyboardShortcut(.cancelAction)
                     Button("Apply") {

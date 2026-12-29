@@ -67,6 +67,8 @@ import Testing
     #expect(CountText.couldNotImportCover(2)
         ==
         "Couldn't import a cover for 2 files (the named file is missing or not a PNG/JPEG image).")
+    #expect(CountText.matchesFiles(1, of: 1) == "Matches 1 of your 1 file")
+    #expect(CountText.matchesFiles(11, of: 12) == "Matches 11 of your 12 files")
     #expect(CountText.renameButton(0) == "Rename Files")
     #expect(CountText.renameButton(1) == "Rename 1 File")
     #expect(CountText.renameButton(4) == "Rename 4 Files")

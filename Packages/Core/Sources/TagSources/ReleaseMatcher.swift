@@ -746,6 +746,12 @@ public enum ReleaseMatcher {
     /// before list order is used.
     static let nameMatchThreshold = 0.8
 
+    /// How many of `files` pair with one of the release's tracks by name, as the music
+    /// matcher pairs them (each track used once). Shows which edition holds the files.
+    public static func filesFoundByName(release: SourceRelease, files: [LoadedTrack]) -> Int {
+        nameMatches(files, release.tracks).count
+    }
+
     /// File index -> track index, for each file whose name matches a track's title, best
     /// scores first, so no file or track is used twice.
     private static func nameMatches(_ files: [LoadedTrack], _ tracks: [SourceTrack]) -> [Int: Int] {
