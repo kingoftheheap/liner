@@ -74,6 +74,9 @@ actor MockHTTP: HTTPClient {
         self.routes = routes.map { ($0.key, $0.value) }
     }
 
+    /// Busy replies are retried; don't actually wait in tests.
+    func pause(seconds _: TimeInterval) async throws {}
+
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         lastUserAgent = request.value(forHTTPHeaderField: "User-Agent")
         lastAuthorization = request.value(forHTTPHeaderField: "Authorization")
