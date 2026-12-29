@@ -32,9 +32,9 @@ struct TagSourceSheet: View {
     @State private var releaseTask: Task<Void, Never>?
     /// Looks up the first results' song lists after a search (`EditionCheck`).
     @State private var editionTask: Task<Void, Never>?
-    /// Per result id: how many of the files its song list names, and the release looked up
+    /// Per result id: how its song list fits the files, and the release looked up
     /// (reused when that result is picked).
-    @State private var foundCounts: [String: Int] = [:]
+    @State private var editionFits: [String: EditionFit] = [:]
     @State private var checkedReleases: [String: SourceRelease] = [:]
     /// Results still waiting for their song list.
     @State private var pendingEditionIDs: Set<String> = []
@@ -178,9 +178,10 @@ struct TagSourceSheet: View {
         model.actionTargets.count
     }
 
-    /// Green when a result's song list names every file.
-    private func matchColor(_ found: Int) -> Color {
-        found == fileCount ? .green : .secondary
+    /// Green only when a result's song list is exactly the files: every file named and no
+    /// other tracks, so a deluxe edition that also holds them stays grey.
+    static func matchColor(_ fit: EditionFit, fileCount: Int) -> Color {
+        fit.isExact(fileCount: fileCount) ? .green : .secondary
     }
 
     private func stopEditionCheck() {
@@ -195,13 +196,13 @@ struct TagSourceSheet: View {
         stopEditionCheck()
         let files = model.actionTargets
         guard let source, source.id != "audible", !files.isEmpty else { return }
-        let ids = results.prefix(EditionCheck.limit).map(\.id).filter { foundCounts[$0] == nil }
+        let ids = results.prefix(EditionCheck.limit).map(\.id).filter { editionFits[$0] == nil }
         guard !ids.isEmpty else { return }
         pendingEditionIDs = Set(ids)
         editionTask = Task {
             await EditionCheck
-                .run(resultIDs: ids, source: source, files: files) { id, release, found in
-                    foundCounts[id] = found
+                .run(resultIDs: ids, source: source, files: files) { id, release, fit in
+                    editionFits[id] = fit
                     checkedReleases[id] = release
                     pendingEditionIDs.remove(id)
                 }
@@ -217,7 +218,7 @@ struct TagSourceSheet: View {
         let text = query
         searchTask?.cancel()
         stopEditionCheck()
-        foundCounts = [:]
+        editionFits = [:]
         checkedReleases = [:]
         searchTask = Task {
             do {
@@ -267,10 +268,16 @@ struct TagSourceSheet: View {
                                         Text(result.artist)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
-                                        if let found = foundCounts[result.id] {
-                                            Text(CountText.matchesFiles(found, of: fileCount))
-                                                .font(.caption)
-                                                .foregroundStyle(matchColor(found))
+                                        if let fit = editionFits[result.id] {
+                                            Text(CountText.matchesFiles(
+                                                fit.found, of: fileCount,
+                                                otherTracks: fit.otherTracks
+                                            ))
+                                            .font(.caption)
+                                            .foregroundStyle(Self.matchColor(
+                                                fit,
+                                                fileCount: fileCount
+                                            ))
                                         }
                                         if pendingEditionIDs.contains(result.id) {
                                             Text("Checking songs…")

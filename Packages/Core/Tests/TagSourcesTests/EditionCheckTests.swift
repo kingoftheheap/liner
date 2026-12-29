@@ -20,6 +20,25 @@ private let files = songs.sorted().map {
     #expect(ReleaseMatcher.filesFoundByName(release: release("none", ["Other"]), files: files) == 0)
 }
 
+@Test func onlyAReleaseWithNoOtherTracksFitsTheFilesExactly() {
+    let exact = ReleaseMatcher.editionFit(release: release("exact", songs.reversed()), files: files)
+    let deluxe = ReleaseMatcher.editionFit(
+        release: release("deluxe", songs + ["Sorry", "Live"]),
+        files: files
+    )
+    let short = ReleaseMatcher.editionFit(
+        release: release("short", ["Home", "Crashed"]),
+        files: files
+    )
+
+    #expect(exact == EditionFit(found: 5, otherTracks: 0))
+    #expect(exact.isExact(fileCount: 5))
+    #expect(deluxe == EditionFit(found: 5, otherTracks: 2))
+    #expect(!deluxe.isExact(fileCount: 5))
+    #expect(short == EditionFit(found: 2, otherTracks: 0))
+    #expect(!short.isExact(fileCount: 5))
+}
+
 @Test @MainActor func editionCheckReportsEachResultInOrderUpToTheLimit() async {
     let source = FakeSource(releases: [
         "a": release("a", songs), "b": release("b", ["Home"]), "c": release("c", songs),
@@ -27,7 +46,7 @@ private let files = songs.sorted().map {
     let reports = Reports()
     await EditionCheck.run(
         resultIDs: ["a", "b", "c"], source: source, files: files, limit: 2
-    ) { id, _, found in reports.add(id, found) }
+    ) { id, _, fit in reports.add(id, fit.found) }
 
     #expect(reports.all == [Report(id: "a", found: 5), Report(id: "b", found: 1)])
     #expect(source.requested == ["a", "b"])
@@ -38,7 +57,7 @@ private let files = songs.sorted().map {
     let reports = Reports()
     await EditionCheck.run(
         resultIDs: ["a", "missing", "c"], source: source, files: files, limit: 10
-    ) { id, _, found in reports.add(id, found) }
+    ) { id, _, fit in reports.add(id, fit.found) }
 
     #expect(reports.all == [Report(id: "a", found: 5)])
     #expect(source.requested == ["a", "missing"])

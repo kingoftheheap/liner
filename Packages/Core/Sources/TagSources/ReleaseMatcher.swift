@@ -752,6 +752,12 @@ public enum ReleaseMatcher {
         nameMatches(files, release.tracks).count
     }
 
+    /// How many of `files` the release names, and how many of its tracks name none of them.
+    public static func editionFit(release: SourceRelease, files: [LoadedTrack]) -> EditionFit {
+        let found = filesFoundByName(release: release, files: files)
+        return EditionFit(found: found, otherTracks: release.tracks.count - found)
+    }
+
     /// File index -> track index, for each file whose name matches a track's title, best
     /// scores first, so no file or track is used twice.
     private static func nameMatches(_ files: [LoadedTrack], _ tracks: [SourceTrack]) -> [Int: Int] {

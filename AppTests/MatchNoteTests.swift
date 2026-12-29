@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Liner
 @testable import TagSources
@@ -83,4 +84,16 @@ private func pair(_ name: String, confidence: Double, fits: Bool?,
     MatchPair(fileURL: URL(fileURLWithPath: "/m/\(name).mp3"),
               track: SourceTrack(position: 1, title: "T", artist: nil, discNumber: 1),
               confidence: confidence, fits: fits, isAmbiguous: ambiguous)
+}
+
+/// A search result is green only when its song list is exactly the open files: a deluxe
+/// edition that also holds every file has other tracks, so it stays grey.
+@MainActor
+@Test func onlyTheExactEditionIsGreen() {
+    #expect(TagSourceSheet
+        .matchColor(EditionFit(found: 12, otherTracks: 0), fileCount: 12) == .green)
+    #expect(TagSourceSheet
+        .matchColor(EditionFit(found: 12, otherTracks: 4), fileCount: 12) == .secondary)
+    #expect(TagSourceSheet
+        .matchColor(EditionFit(found: 11, otherTracks: 0), fileCount: 12) == .secondary)
 }

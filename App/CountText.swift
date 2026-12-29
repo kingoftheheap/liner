@@ -79,8 +79,15 @@ enum CountText {
 
     /// Get Tags search result: how many of the open files its song list names,
     /// "Matches 11 of your 12 files".
-    static func matchesFiles(_ found: Int, of total: Int) -> String {
-        String(localized: "Matches \(found) of your \(total) files")
+    /// With `otherTracks`, the tracks it has that are none of the files (a deluxe edition's
+    /// extras): "Matches 12 of your 12 files, plus 4 other tracks".
+    static func matchesFiles(_ found: Int, of total: Int, otherTracks: Int = 0) -> String {
+        if otherTracks > 0 {
+            return String(
+                localized: "Matches \(found) of your \(total) files, plus \(otherTracks) other tracks"
+            )
+        }
+        return String(localized: "Matches \(found) of your \(total) files")
     }
 
     /// Get Tags preview: files whose title or name doesn't match the track they're paired with.
