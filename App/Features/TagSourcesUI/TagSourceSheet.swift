@@ -223,9 +223,7 @@ struct TagSourceSheet: View {
             do {
                 let found = try await source.search(text)
                 isLoading = false
-                results = SourceSearchResult.matchingFileCountFirst(
-                    found, fileCount: model.actionTargets.count
-                )
+                results = found
                 phase = .results
                 startEditionCheck()
             } catch is CancellationError {
@@ -273,13 +271,6 @@ struct TagSourceSheet: View {
                                             Text(CountText.matchesFiles(found, of: fileCount))
                                                 .font(.caption)
                                                 .foregroundStyle(matchColor(found))
-                                        } else if result.matchesFileCount(fileCount) {
-                                            Label(
-                                                "Same number of tracks as your files",
-                                                systemImage: "checkmark.circle"
-                                            )
-                                            .font(.caption)
-                                            .foregroundStyle(.green)
                                         }
                                         if pendingEditionIDs.contains(result.id) {
                                             Text("Checking songs…")
