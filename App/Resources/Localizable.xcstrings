@@ -416,6 +416,7 @@
     "Characters (blank = whitespace)" : {},
     "Check the start of this file after splitting." : {},
     "Check the URL template and the auth settings." : {},
+    "Checking songs…" : {},
     "Choose" : {},
     "Choose a folder of audio files" : {},
     "Choose Fields" : {},
@@ -729,6 +730,40 @@
     "Manage Custom Sources…" : {},
     "Manage Saved Edits…" : {},
     "Manage Saved Patterns…" : {},
+    "Matches %lld of your %lld files" : {
+      "comment" : "Get Tags search result: how many of the open files the album's song list names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches %1$lld of your %#@total@"
+          },
+          "substitutions" : {
+            "total" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg file"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg files"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Merge Fields" : {},
     "Most cuts have no clear pause. This may be a different edition." : {},
     "Move" : {
