@@ -5,6 +5,28 @@ import MetaCore
 /// be tested against a fake without touching `URLSession`.
 public protocol HTTPClient: Sendable {
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+    /// Waits before retrying a busy reply; test clients record the wait instead.
+    func pause(seconds: TimeInterval) async throws
+}
+
+public extension HTTPClient {
+    func pause(seconds: TimeInterval) async throws {
+        try await Task.sleep(for: .seconds(seconds))
+    }
+}
+
+/// How a GET retries a 503 "busy" reply, which MusicBrainz sends with `Retry-After: 1` when
+/// it is overloaded (#81): some requests get through between refusals.
+public enum BusyRetry {
+    /// Retries after the first try.
+    public static let retries = 3
+
+    /// The reply's `Retry-After` in seconds, kept between 1 and 10 (1 when absent or a date).
+    static func wait(for response: HTTPURLResponse) -> TimeInterval {
+        let asked = response.value(forHTTPHeaderField: "Retry-After")
+            .flatMap { Double($0.trimmingCharacters(in: .whitespaces)) } ?? 1
+        return min(max(asked, 1), 10)
+    }
 }
 
 /// The most a source may download in one response (#44). Larger than any real response or
@@ -33,16 +55,16 @@ public enum ResponseLimit {
     }
 }
 
-extension HTTPClient {
+public extension HTTPClient {
     /// The GET every source sends: wait on `limiter` (if any), tag the request with Liner's
     /// `User-Agent`, then set `headers` in order (a later header replaces an earlier one of
-    /// the same name). Returns the raw response so each source applies its own status rules;
-    /// a body over `maxBytes` throws instead (#44).
-    public func get(
+    /// the same name). A 503 is retried up to `BusyRetry.retries` times, each after the wait
+    /// its `Retry-After` asks for (#81). Returns the raw response so each source applies its
+    /// own status rules; a body over `maxBytes` throws instead (#44).
+    func get(
         _ url: URL, headers: [(name: String, value: String)] = [], limiter: RateLimiter?,
         maxBytes: Int = ResponseLimit.data
     ) async throws -> (Data, HTTPURLResponse) {
-        try await limiter?.waitTurn()
         var request = URLRequest(url: url)
         request.setValue(
             "Liner/\(MetaCore.version) ( https://github.com/kingoftheheap/liner )",
@@ -51,18 +73,28 @@ extension HTTPClient {
         for header in headers {
             request.setValue(header.value, forHTTPHeaderField: header.name)
         }
-        let (data, response) = try await fetch(request)
-        try ResponseLimit.check(response, data: data, maxBytes: maxBytes)
-        return (data, response)
+        var retries = 0
+        while true {
+            try await limiter?.waitTurn()
+            let (data, response) = try await fetch(request)
+            if response.statusCode == 503, retries < BusyRetry.retries {
+                retries += 1
+                try await pause(seconds: BusyRetry.wait(for: response))
+                continue
+            }
+            try ResponseLimit.check(response, data: data, maxBytes: maxBytes)
+            return (data, response)
+        }
     }
 }
 
-extension SourceError {
+public extension SourceError {
     /// The shared status mapping: 200 passes, 429 is `.rateLimited`, anything else `.http`.
-    public static func check(_ response: HTTPURLResponse) throws {
+    static func check(_ response: HTTPURLResponse) throws {
         switch response.statusCode {
         case 200: return
-        case 429: throw SourceError.rateLimited
+        // MusicBrainz says "busy" with 503 (#81).
+        case 429, 503: throw SourceError.rateLimited
         default: throw SourceError.http(response.statusCode)
         }
     }
