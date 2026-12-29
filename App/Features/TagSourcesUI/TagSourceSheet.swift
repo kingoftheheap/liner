@@ -385,6 +385,13 @@ struct TagSourceSheet: View {
                     )
                 }
 
+                // What each warning mark in the list means, so it doesn't depend on hovering.
+                ForEach(Self.warningNotes(plan.pairs), id: \.self) { note in
+                    Label(note, systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+
                 if LibraryModel.canSplit(release, plan: plan) {
                     Button("Split by chapters…") { phase = .split }
                 }
@@ -405,21 +412,17 @@ struct TagSourceSheet: View {
                                 }
                                 HStack(spacing: 10) {
                                     if pair.fits == false {
-                                        Image(systemName: "exclamationmark.triangle")
-                                            .foregroundStyle(.orange)
-                                            .help("Length doesn't match this chapter")
+                                        warningMark("Length doesn't match this chapter")
                                     }
                                     if pair.isAmbiguous {
-                                        Image(systemName: "exclamationmark.triangle")
-                                            .foregroundStyle(.orange)
-                                            .help(
-                                                "Another file or chapter has almost the same length. Listen to this file, then tick it if the chapter is right."
-                                            )
+                                        warningMark(
+                                            "Another file or chapter has almost the same length. Listen to this file, then tick it if the chapter is right."
+                                        )
                                     }
-                                    if pair.fits == nil, pair.confidence < 0.6 {
-                                        Image(systemName: "exclamationmark.triangle")
-                                            .foregroundStyle(.orange)
-                                            .help("Low-confidence match")
+                                    if Self.titleIsDoubtful(pair) {
+                                        warningMark(
+                                            "This file's title or name doesn't match the track"
+                                        )
                                     }
                                     Text(pair.fileURL.lastPathComponent)
                                         .frame(width: 200, alignment: .leading)
@@ -557,6 +560,36 @@ struct TagSourceSheet: View {
 
     /// The preview's note for a match mode; `orderIsKnown` is read only for files that
     /// don't line up.
+    /// A pair matched by tags or order whose file title or name scores below this against the
+    /// track's title is marked as doubtful.
+    static let doubtfulTitleScore = 0.6
+
+    static func titleIsDoubtful(_ pair: MatchPair) -> Bool {
+        pair.fits == nil && pair.confidence < doubtfulTitleScore
+    }
+
+    /// One note per kind of warning mark in the preview list, with how many rows carry it.
+    static func warningNotes(_ pairs: [MatchPair]) -> [String] {
+        let doubtful = pairs.count(where: titleIsDoubtful)
+        let wrongLength = pairs.count { $0.fits == false }
+        let ambiguous = pairs.count(where: \.isAmbiguous)
+        var notes: [String] = []
+        if doubtful > 0 { notes.append(CountText.titlesDontMatch(doubtful)) }
+        if wrongLength > 0 { notes.append(CountText.lengthsDontMatch(wrongLength)) }
+        if ambiguous > 0 { notes.append(CountText.lengthsAmbiguous(ambiguous)) }
+        return notes
+    }
+
+    /// A row's orange mark. Its hover area is larger than the symbol, and the note above the
+    /// list says the same thing, for anyone who doesn't hover.
+    private func warningMark(_ help: LocalizedStringKey) -> some View {
+        Image(systemName: "exclamationmark.triangle")
+            .foregroundStyle(.orange)
+            .padding(3)
+            .contentShape(Rectangle())
+            .help(help)
+    }
+
     static func modeMessage(_ mode: MatchMode, orderIsKnown: @autoclosure () -> Bool) -> String? {
         switch mode {
         case .bookLevelOnly(.noChapters):
@@ -594,8 +627,8 @@ struct TagSourceSheet: View {
         } else if pair.isAmbiguous {
             label += ", " +
                 String(localized: "Another file or chapter has almost the same length")
-        } else if pair.fits == nil, pair.confidence < 0.6 {
-            label += ", " + String(localized: "Low-confidence match")
+        } else if Self.titleIsDoubtful(pair) {
+            label += ", " + String(localized: "This file's title or name doesn't match the track")
         }
         if showsLengths(plan.mode) {
             let length = lengthText(pair, release: release)
