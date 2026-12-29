@@ -48,10 +48,12 @@ private enum Harness {
     }
 
     /// A model whose backups go to a temp dir (never the real Application Support), with
-    /// default settings rather than the user's (backups on, default folder: #85).
-    static func model(backupIn dir: URL) -> LibraryModel {
+    /// `defaults`, or default settings, rather than the user's (backups on, default folder:
+    /// #85). Settings are set first because setting them reloads the backup folder; set
+    /// `sourceDefaults` afterwards and backups go to the real folder again.
+    static func model(backupIn dir: URL, defaults: UserDefaults? = nil) -> LibraryModel {
         let model = LibraryModel()
-        model.sourceDefaults = cleanDefaults()
+        model.sourceDefaults = defaults ?? cleanDefaults()
         model.backupStore = BackupStore(root: dir.appendingPathComponent("backups"))
         return model
     }
@@ -1912,11 +1914,25 @@ private func guideMatchPlan(
 
 @MainActor
 private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
-    let model = Harness.model(backupIn: dir)
+    let model = Harness.model(backupIn: dir, defaults: defaults)
     model.credentialStore = InMemoryCredentialStore()
-    model.sourceDefaults = defaults
     model.actionGroupStore = ActionGroupStore(fileURL: dir.appendingPathComponent("groups.json"))
     return model
+}
+
+/// The example tests save files, so their backups must stay in the temp folder. Setting
+/// `sourceDefaults` reloads the backup folder from settings, which used to put the real
+/// Application Support folder back after `Harness.model(backupIn:)` had replaced it.
+@MainActor
+@Test func exampleModelKeepsBackupsInItsTempFolder() throws {
+    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let model = exampleModel(defaults, dir: dir)
+    #expect(model.backupStore.root == dir.appendingPathComponent("backups"))
 }
 
 @MainActor
@@ -3156,12 +3172,17 @@ private func fileCount(under dir: URL) -> Int {
     let model = try #require((window.delegate as? LibraryWindowCloseGuard)?.model)
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
+    let realBackups = model.backupStore
+    model.backupStore = BackupStore(root: dir.appendingPathComponent("backups"))
+    defer { model.backupStore = realBackups }
     let urls = try ["a", "b", "c"]
         .map { try Harness.copy("sample.m4a", to: dir, named: "\($0).m4a") }
     await model.loadFiles(urls)
     model.selectAllFiles()
     model.setField(TagKey.track, value: "1")
     await model.saveChanges()
+    // The live window's model has the real settings: its backups must not reach them.
+    #expect(model.backupStore.root.path.hasPrefix(dir.path))
     model.selection = [urls[0]]
     try await Task.sleep(for: .milliseconds(300))
 
