@@ -83,6 +83,27 @@ enum CountText {
         String(localized: "Matches \(found) of your \(total) files")
     }
 
+    /// Get Tags preview: files whose title or name doesn't match the track they're paired with.
+    static func titlesDontMatch(_ n: Int) -> String {
+        String(
+            localized: "\(n) files' titles or names don't match their tracks. Check the marked rows before you apply."
+        )
+    }
+
+    /// Get Tags preview: files whose length doesn't fit their chapter.
+    static func lengthsDontMatch(_ n: Int) -> String {
+        String(
+            localized: "\(n) files are a different length from their chapters. Check the marked rows before you apply."
+        )
+    }
+
+    /// Get Tags preview: files matched by length while another file or chapter is almost as close.
+    static func lengthsAmbiguous(_ n: Int) -> String {
+        String(
+            localized: "\(n) files have almost the same length as another file or chapter. Listen to them, then tick the ones whose chapter is right."
+        )
+    }
+
     /// Get Tags search result: "1 track" / "12 tracks".
     static func tracks(_ n: Int) -> String {
         String(localized: "\(n) tracks")

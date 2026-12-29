@@ -248,6 +248,75 @@
         }
       }
     },
+    "%lld files are a different length from their chapters. Check the marked rows before you apply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file is a different length from its chapter. Check the marked row before you apply."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files are a different length from their chapters. Check the marked rows before you apply."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files have almost the same length as another file or chapter. Listen to them, then tick the ones whose chapter is right." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file has almost the same length as another file or chapter. Listen to it, then tick it if the chapter is right."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files have almost the same length as another file or chapter. Listen to them, then tick the ones whose chapter is right."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files' titles or names don't match their tracks. Check the marked rows before you apply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file's title or name doesn't match its track. Check the marked row before you apply."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files' titles or names don't match their tracks. Check the marked rows before you apply."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld saved edits" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -716,7 +785,6 @@
     "Loading" : {},
     "Loading release…" : {},
     "Loading…" : {},
-    "Low-confidence match" : {},
     "Made %@ in “%@”." : {
       "localizations" : {
         "en" : {
@@ -1115,6 +1183,7 @@
     "This file has no backups yet. Liner makes one each time it saves or renames the file." : {},
     "This file has no backups. Backups are off in Settings ▸ Backups." : {},
     "this file type can't store the field %@, so nothing was saved. Remove or rename that field, then save again." : {},
+    "This file's title or name doesn't match the track" : {},
     "This order is right" : {},
     "Title" : {},
     "To" : {
