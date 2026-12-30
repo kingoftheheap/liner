@@ -394,6 +394,7 @@
     "1 week" : {},
     "1 year" : {},
     "3 months" : {},
+    "A Find & Replace pattern in “%@” took too long and was stopped, so some values weren't changed. Try a simpler pattern." : {},
     "A network error occurred (code %lld)." : {},
     "A secure connection could not be established." : {},
     "A transform that changes the URL's scheme, host, or port makes the cover silently absent, not an error — the app refuses to fetch art from a rewritten host." : {},
@@ -972,6 +973,7 @@
     "Paste Cover" : {},
     "Paste Tags" : {},
     "Pattern" : {},
+    "Pattern Stopped" : {},
     "Pattern, e.g. %artist% - %album%" : {
       "localizations" : {
         "en" : {

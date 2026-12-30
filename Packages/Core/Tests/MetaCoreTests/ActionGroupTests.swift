@@ -216,3 +216,23 @@ private func url(_ name: String) -> URL {
         try ActionGroupStore.importGroups(from: Data("[]".utf8))
     }
 }
+
+/// #96: a prepared group builds each regex Find & Replace once, so a pattern that runs out
+/// of time on the first file gives up at once on the rest (one deadline per run, as Quick
+/// Actions has), and the run reports that it was stopped.
+@Test func preparedFindReplaceTimesOutOncePerRun() {
+    let group = ActionGroup(name: "slow", actions: [
+        .findReplace(key: "TITLE", find: "(a+)+$", replace: "x", regex: true,
+                     caseInsensitive: false, groupReferences: false),
+    ])
+    let tags = TrackTags(fields: ["TITLE": [String(repeating: "a", count: 30) + "b"]])
+    let prepared = ActionGroupRunner.prepare(group)
+    #expect(!prepared.timedOut)
+    let elapsed = ContinuousClock().measure {
+        for index in 0 ..< 20 {
+            #expect(prepared.result(on: tags, url: url("\(index).mp3")).edits.isEmpty)
+        }
+    }
+    #expect(prepared.timedOut)
+    #expect(elapsed < .seconds(2)) // about 20 × 250 ms when each file had its own deadline
+}
