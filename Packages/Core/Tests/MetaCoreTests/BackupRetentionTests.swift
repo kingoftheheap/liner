@@ -209,3 +209,25 @@ private func date(_ second: Int) -> Date {
     try store.restore(backup, to: one)
     #expect(try String(contentsOf: one, encoding: .utf8) == "one")
 }
+
+/// #95: a rename that fails (here its folder can't be made, because a file has that name)
+/// leaves the file's backups as they were.
+@Test func failedRenameKeepsTheBackupHistory() throws {
+    let work = try workDir("failed-rename")
+    defer { try? FileManager.default.removeItem(at: work) }
+    let song = work.appendingPathComponent("song.mp3")
+    try "x".write(to: song, atomically: true, encoding: .utf8)
+    let blocker = work.appendingPathComponent("sub")
+    try "not a folder".write(to: blocker, atomically: true, encoding: .utf8)
+    let store = BackupStore(root: work.appendingPathComponent("backups"), keepPerFile: 2)
+    let older = try store.backup(song, at: date(0))
+    let newer = try store.backup(song, at: date(1))
+
+    let proposal = RenameProposal(
+        source: song,
+        destination: blocker.appendingPathComponent("a.mp3")
+    )
+    let result = RenameExecutor.execute([proposal], backup: store)
+    #expect(result.failures.count == 1)
+    #expect(store.backups(for: song) == [newer, older])
+}

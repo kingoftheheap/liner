@@ -411,11 +411,18 @@ public enum RenameExecutor {
         var ready: [RenameProposal] = []
         // Each source's backups, listed before anything moves, to move along with it.
         var backupsOf: [URL: [URL]] = [:]
+        // The backup this rename made of each source. Older ones are pruned only once the
+        // file has moved, and this one is removed if it stays put, so a failed rename
+        // leaves the backup history as it was (#95).
+        var madeBackup: [URL: URL] = [:]
+        func undoBackup(_ proposal: RenameProposal) {
+            if let made = madeBackup[proposal.source] { try? fm.removeItem(at: made) }
+        }
         for proposal in proposals where proposal.changes {
             do {
                 try FileSafety.assertNotSymlink(proposal.source)
                 if let backup {
-                    try backup.backup(proposal.source)
+                    madeBackup[proposal.source] = try backup.backup(proposal.source, prune: false)
                 }
                 backupsOf[proposal.source] = backup?.backups(for: proposal.source)
                 ready.append(proposal)
@@ -439,7 +446,10 @@ public enum RenameExecutor {
                 try fm.moveItem(at: proposal.source, to: temp)
                 temporary[proposal.source] = temp
                 moving.append(proposal)
-            } catch { fail(proposal, error) }
+            } catch {
+                undoBackup(proposal)
+                fail(proposal, error)
+            }
         }
 
         // Phase 2: everything moves to its final name. moveItem never overwrites, so a
@@ -460,12 +470,19 @@ public enum RenameExecutor {
                 // The file's backups follow it, so Restore still lists them (#45).
                 if let backup, let backups = backupsOf[proposal.source] {
                     backup.moveBackups(backups, to: proposal.destination)
+                    backup.prune(proposal.destination)
                 }
             } catch {
-                guard let temp else { fail(proposal, error); continue }
+                guard let temp else {
+                    undoBackup(proposal)
+                    fail(proposal, error)
+                    continue
+                }
                 if (try? fm.moveItem(at: temp, to: proposal.source)) != nil {
+                    undoBackup(proposal)
                     fail(proposal, error)
                 } else {
+                    // Left at a temporary name: its backup is kept.
                     // The file now lives at `temp`; report that so callers reload it there.
                     result.moved[proposal.source.standardizedFileURL] = temp
                     fail(proposal, LeftAtTemporaryName(

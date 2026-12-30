@@ -298,3 +298,62 @@ func tagWriterKeepsOtherFieldsInEveryFormat(fixture: String) throws {
     #expect(f.values(forKey: "ALBUM") == ["Test Album"], "\(fixture)")
     #expect((f.durationMs ?? 0) > 0, "\(fixture): audio unreadable after the save")
 }
+
+/// #95: a save that fails leaves the file's backups as they were: no copy of the unchanged
+/// file is added and no older backup is deleted, however often it is retried.
+@Test func failedSaveKeepsTheBackupHistory() throws {
+    let path = try Fixtures.copyToTemp("sample.flac")
+    let url = URL(fileURLWithPath: path)
+    let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("failed-save-\(UUID().uuidString)")
+    defer {
+        try? FileManager.default.removeItem(atPath: path)
+        try? FileManager.default.removeItem(at: root)
+    }
+    let store = BackupStore(root: root, keepPerFile: 2)
+    let older = try store.backup(url, at: Date(timeIntervalSince1970: 1_700_000_000))
+    let newer = try store.backup(url, at: Date(timeIntervalSince1970: 1_700_000_100))
+
+    for _ in 1 ... 3 {
+        #expect(throws: TagWriter.WriteError.self) {
+            try TagWriter
+                .update(path: path, backup: store) { $0.setValues(["x"], forKey: "MY=KEY") }
+        }
+    }
+    #expect(store.backups(for: url) == [newer, older])
+
+    // A save that works still backs up first and keeps the newest two.
+    try TagWriter.update(path: path, backup: store) { $0.setValues(["fine"], forKey: "TITLE") }
+    let kept = store.backups(for: url)
+    #expect(kept.count == 2)
+    #expect(kept.last == newer)
+}
+
+/// #95: a locked file (Finder ▸ Get Info ▸ Locked) isn't saved, and the failed save leaves
+/// no backup and no hidden temp copy behind. Copies of a locked file are locked too, so
+/// Liner unlocks its own copies; otherwise they could never be deleted.
+@Test func lockedFileSaveFailsAndLeavesNothingBehind() throws {
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent("locked-\(UUID().uuidString)")
+    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("locked.flac")
+    try fm.copyItem(atPath: Fixtures.copyToTemp("sample.flac"), toPath: url.path)
+    let root = fm.temporaryDirectory.appendingPathComponent("locked-backups-\(UUID().uuidString)")
+    let store = BackupStore(root: root, keepPerFile: 2)
+    try fm.setAttributes([.immutable: true], ofItemAtPath: url.path)
+    defer {
+        for dir in [folder, root] {
+            for path in fm.subpaths(atPath: dir.path) ?? [] {
+                try? fm.setAttributes([.immutable: false],
+                                      ofItemAtPath: dir.appendingPathComponent(path).path)
+            }
+            try? fm.removeItem(at: dir)
+        }
+    }
+
+    #expect(throws: (any Error).self) {
+        try TagWriter.update(path: url.path, backup: store) { $0.setValues(["x"], forKey: "TITLE") }
+    }
+    #expect(store.backups(for: url).isEmpty)
+    #expect(try fm.contentsOfDirectory(atPath: folder.path).sorted() == ["locked.flac"])
+}

@@ -26,7 +26,24 @@ public enum TagWriter {
         let url = URL(fileURLWithPath: path)
         let fm = FileManager.default
         try FileSafety.assertNotSymlink(url) // don't write tags through a link (NFR-06)
-        if let backup { try backup.backup(url) }
+        // Pruned only after the file is replaced, and removed if the save fails, so a failing
+        // save leaves the backup history as it was (#95).
+        let made = try backup?.backup(url, prune: false)
+        do {
+            try write(path: path, id3: id3, mutate)
+        } catch {
+            if let made { try? fm.removeItem(at: made) }
+            throw error
+        }
+        backup?.prune(url)
+    }
+
+    /// Copies `path` to a hidden sibling, applies `mutate`, saves, then replaces `path`.
+    private static func write(
+        path: String, id3: ID3SaveOptions, _ mutate: (TagFile) -> Void
+    ) throws {
+        let url = URL(fileURLWithPath: path)
+        let fm = FileManager.default
         // The temp copy keeps the file's extension last: TagLib picks its parser from the
         // extension, and without one it guesses from the contents, which opened MKA and MKV
         // files holding FLAC audio as FLAC and damaged them. Hidden, so a leftover copy
@@ -38,7 +55,7 @@ public enum TagWriter {
                 (ext.isEmpty ? "" : ".\(ext)")
         )
 
-        try fm.copyItem(at: url, to: tmp)
+        try FileSafety.copyUnlocked(url, to: tmp)
         var cleanupTmp = true
         defer { if cleanupTmp { try? fm.removeItem(at: tmp) } }
 

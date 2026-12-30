@@ -24,9 +24,11 @@ public struct BackupStore: Sendable {
     }
 
     /// Copies `fileURL` into the backup tree and returns the backup's URL. Never
-    /// overwrites an existing backup (a numeric suffix is added on collision).
+    /// overwrites an existing backup (a numeric suffix is added on collision). With
+    /// `prune` false, older backups stay until `prune(_:)`: a caller that changes the file
+    /// prunes only once the change worked, so a failed save can't delete real history (#95).
     @discardableResult
-    public func backup(_ fileURL: URL, at date: Date = Date()) throws -> URL {
+    public func backup(_ fileURL: URL, at date: Date = Date(), prune: Bool = true) throws -> URL {
         try FileSafety.assertNotSymlink(fileURL) // never back up through a link (NFR-06)
         let source = fileURL.resolvingSymlinksInPath()
         let folder = folder(for: source)
@@ -34,14 +36,20 @@ public struct BackupStore: Sendable {
 
         let name = "\(Self.baseName(source.lastPathComponent)).\(Self.stamp(date)).bak"
         let destination = FileSafety.uniqueSibling(folder.appendingPathComponent(name))
-        try FileManager.default.copyItem(at: source, to: destination)
-        if keepPerFile > 0 {
-            // The new backup exists, so a failed delete only leaves an extra old copy.
-            for old in backups(for: source).dropFirst(keepPerFile) {
-                try? FileManager.default.removeItem(at: old)
-            }
+        try FileSafety.copyUnlocked(source, to: destination)
+        if prune {
+            self.prune(source)
         }
         return destination
+    }
+
+    /// Deletes `fileURL`'s oldest backups past `keepPerFile` (0 keeps all). A failed delete
+    /// only leaves an extra old copy.
+    public func prune(_ fileURL: URL) {
+        guard keepPerFile > 0 else { return }
+        for old in backups(for: fileURL.resolvingSymlinksInPath()).dropFirst(keepPerFile) {
+            try? FileManager.default.removeItem(at: old)
+        }
     }
 
     /// Bytes used by the backups under `root` (#85); 0 when the folder doesn't exist yet.
@@ -179,8 +187,8 @@ public struct BackupStore: Sendable {
     }
 
     /// Puts `backup`'s contents back at `fileURL` (#5). The current file is backed up
-    /// first, so a restore can be undone by restoring that backup. `backup` is copied
-    /// aside before that, because the new backup may delete it under `keepPerFile`.
+    /// first, so a restore can be undone by restoring that backup. Older backups are pruned
+    /// only once the file is back, so a failed restore keeps the one it was restoring (#95).
     public func restore(_ backup: URL, to fileURL: URL) throws {
         let fm = FileManager.default
         try FileSafety.assertNotSymlink(fileURL)
@@ -194,14 +202,17 @@ public struct BackupStore: Sendable {
             .appendingPathComponent(
                 ".liner-restore-\(UUID().uuidString)" // no file name in it: fits any name (#37)
             )
-        try fm.copyItem(at: backup, to: staged)
+        try FileSafety.copyUnlocked(backup, to: staged)
+        var made: URL?
         do {
-            try self.backup(target)
+            made = try self.backup(target, prune: false)
             _ = try fm.replaceItemAt(target, withItemAt: staged)
         } catch {
             try? fm.removeItem(at: staged)
+            if let made { try? fm.removeItem(at: made) }
             throw error
         }
+        prune(target)
     }
 
     /// When a backup was made, read from its name; nil for a name `backup` didn't write.

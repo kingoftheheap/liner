@@ -57,6 +57,15 @@ public enum FileSafety {
         }
     }
 
+    /// Copies `source` to `destination` and clears the copy's Locked flag. A copy of a
+    /// locked file is locked too, and a locked file can't be deleted, so Liner's own copies
+    /// (backups, temp and restore copies) are unlocked to stay removable (#95).
+    public static func copyUnlocked(_ source: URL, to destination: URL) throws {
+        let fm = FileManager.default
+        try fm.copyItem(at: source, to: destination)
+        try? fm.setAttributes([.immutable: false], ofItemAtPath: destination.path)
+    }
+
     /// `url` if nothing exists there, else the first free `<name>.1`, `<name>.2`, ...
     /// beside it, so a backup or preserved file never overwrites an existing one.
     public static func uniqueSibling(_ url: URL) -> URL {
