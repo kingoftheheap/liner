@@ -1633,7 +1633,8 @@ final class LibraryModel {
                     values: [String(pair.track.discNumber)]
                 ))
             }
-            edits += bookEdits(release: release, fields: fields, year: year, url: pair.fileURL)
+            edits += bookEdits(release: release, fields: fields, year: year, url: pair.fileURL,
+                               trackArtist: pair.track.artist)
         }
         applyFieldEdits(edits)
         stageCover(cover, on: Set(plan.pairs.map(\.fileURL)))
@@ -1714,17 +1715,22 @@ final class LibraryModel {
         return edits
     }
 
-    /// Artist, Album, Album Artist and Date from the release, for one file. A blank
-    /// source value emits no edit (an empty `values` array would clear the tag).
+    /// Artist, Album, Album Artist and Date from the release, for one file. Artist is
+    /// the track's own artist when it has one (a compilation's songs, "feat." credits),
+    /// else the release artist, which also goes in Album Artist (#91). A blank source
+    /// value emits no edit (an empty `values` array would clear the tag).
     private func bookEdits(
         release: SourceRelease,
         fields: ReleaseFieldOptions,
         year: String?,
-        url: URL
+        url: URL,
+        trackArtist: String? = nil
     ) -> [(url: URL, key: String, values: [String])] {
         var edits: [(url: URL, key: String, values: [String])] = []
-        if fields.artist, !release.artist.isEmpty {
-            edits.append((url: url, key: TagKey.artist, values: [release.artist]))
+        let ownArtist = trackArtist?.trimmingCharacters(in: .whitespaces) ?? ""
+        let artist = ownArtist.isEmpty ? release.artist : ownArtist
+        if fields.artist, !artist.isEmpty {
+            edits.append((url: url, key: TagKey.artist, values: [artist]))
         }
         if fields.album, !release.title.isEmpty {
             edits.append((url: url, key: TagKey.album, values: [release.title]))
