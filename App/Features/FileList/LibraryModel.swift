@@ -349,10 +349,32 @@ final class LibraryModel {
     }
 
     /// True when `requestDrop` would act on this drop: no prompt is up, Quit is not
-    /// waiting, and the drop holds audio. The drop handler returns this, so Finder shows
-    /// an ignored drop as refused. Checks the cheap state first, then the files once.
+    /// waiting, Liner isn't busy, and the drop holds audio. `handleDrop` refuses the
+    /// rest. Checks the cheap state first, then the files once.
     func canAcceptDrop(_ urls: [URL]) -> Bool {
         pendingUnsavedAction == nil && !quitIsWaitingForWork && !isBusy && acceptsDrop(urls)
+    }
+
+    /// The drop handler: false when the drop is refused (Finder then slides the icon
+    /// back), with a status-bar note saying why (#94).
+    func handleDrop(_ urls: [URL]) -> Bool {
+        // The open prompt, or the Quit in progress, already says what is happening.
+        guard pendingUnsavedAction == nil, !quitIsWaitingForWork else { return false }
+        if activeSheet != nil {
+            showFlash(String(localized: "Finish or cancel the open window first, then drop again."))
+            return false
+        }
+        if isBusy {
+            showFlash(String(localized: "Liner was busy, so the drop wasn't added. Drop again."))
+            return false
+        }
+        // What's left to refuse is a drop with no audio.
+        guard canAcceptDrop(urls) else {
+            showFlash(String(localized: "That drop has no audio files Liner can open."))
+            return false
+        }
+        Task { await requestDrop(urls, audioChecked: true) }
+        return true
     }
 
     /// Drop entry point: merges now when nothing is unsaved, otherwise asks first.

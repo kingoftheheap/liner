@@ -2756,6 +2756,27 @@ private func fileCount(under dir: URL) -> Int {
     #expect(s.model.canAcceptDrop([s.other]))
 }
 
+/// #94 (hand check): a refused drop says why in the status bar; macOS only slides the
+/// icon back.
+@MainActor
+@Test func refusedDropSaysWhy() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    s.model.activeSheet = .rename
+    #expect(!s.model.handleDrop([s.other]))
+    #expect(s.model.flash == "Finish or cancel the open window first, then drop again.")
+    s.model.activeSheet = nil
+
+    let notes = s.dir.appendingPathComponent("notes.txt")
+    try Data("x".utf8).write(to: notes)
+    #expect(!s.model.handleDrop([notes]))
+    #expect(s.model.flash == "That drop has no audio files Liner can open.")
+
+    #expect(s.model.handleDrop([s.other]))
+    await waitUntil { s.names.count == 2 }
+    #expect(s.names == ["edited.flac", "other.flac"])
+}
+
 @MainActor
 @Test func dropDontSaveMergesAndDropsEdits() async throws {
     let s = try await GuardSetup.make()

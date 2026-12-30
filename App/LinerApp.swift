@@ -524,11 +524,10 @@ struct ContentView: View {
         // closed: this frame would otherwise also cap the minimum with the panel open.
         .frame(minWidth: model.showsTagPanel ? nil : 860)
         .dropDestination(for: URL.self) { urls, _ in
-            // A drop that would be ignored (no supported audio files, a prompt is up, or
-            // Quit is waiting) is refused, so Finder shows it was not accepted.
-            guard model.canAcceptDrop(urls) else { return false }
-            Task { await model.requestDrop(urls, audioChecked: true) }
-            return true
+            // A drop that would be ignored (no supported audio files, busy, a prompt is up,
+            // or Quit is waiting) is refused, so Finder shows it was not accepted, and the
+            // status bar says why (#94).
+            model.handleDrop(urls)
         }
         .sheet(isPresented: Binding(get: { model.needsOnboarding }, set: { _ in })) {
             FirstLaunchSheet(model: model)
