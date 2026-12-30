@@ -20,18 +20,30 @@ public enum ActionGroupRunner {
         prepare(group).result(on: original, url: url)
     }
 
-    /// Readies `group` for many files: each import-from-filename pattern is compiled
-    /// once here, not once per file (#27).
+    /// Readies `group` for many files: each import-from-filename pattern (#27) and each
+    /// Find & Replace (#96) is compiled once here, not once per file, so a regex that runs
+    /// out of time stops once for the whole run.
     public static func prepare(_ group: ActionGroup) -> Prepared {
         let actions = group.actions.map(\.action)
         var masks: [Int: Prepared.Mask] = [:]
+        var replacers: [Int: Prepared.Replace] = [:]
         for (index, action) in actions.enumerated() {
-            if case let .importFromMask(pattern) = action {
+            switch action {
+            case let .importFromMask(pattern):
                 let importer = FilenameImportPattern(pattern)
                 masks[index] = Prepared.Mask(importer: importer, compiled: importer.compiled())
+            case let .findReplace(key, find, replace, regex, caseInsensitive, groupReferences,
+                                  wholeField):
+                replacers[index] = Prepared.Replace(key: key, replacer: TextTransform.Replacer(
+                    find: find, replace: replace, regex: regex,
+                    caseInsensitive: caseInsensitive, groupReferences: groupReferences,
+                    wholeField: wholeField ?? false
+                ))
+            default:
+                break
             }
         }
-        return Prepared(actions: actions, masks: masks)
+        return Prepared(actions: actions, masks: masks, replacers: replacers)
     }
 
     /// A group ready to run on many files; see `prepare`.
@@ -41,9 +53,22 @@ public enum ActionGroupRunner {
             let compiled: FilenameImportPattern.Compiled?
         }
 
+        struct Replace: Sendable {
+            let key: String
+            let replacer: TextTransform.Replacer
+        }
+
         let actions: [Action]
         /// Compiled import-from-filename patterns, by action index.
         let masks: [Int: Mask]
+        /// Compiled Find & Replace actions, by action index.
+        let replacers: [Int: Replace]
+
+        /// True once a regex Find & Replace in this run ran out of time and left values
+        /// unchanged (#96).
+        public var timedOut: Bool {
+            replacers.values.contains { $0.replacer.timedOut }
+        }
 
         public func result(on original: TrackTags, url: URL) -> Result {
             var working = original
@@ -56,6 +81,13 @@ public enum ActionGroupRunner {
                     for (key, value) in mask.compiled?.parse(text) ?? [:] {
                         working.setValues([value], forKey: key)
                     }
+                } else if let replace = replacers[index] {
+                    ActionGroupRunner.applyEdits(
+                        QuickActionPlanner.findReplace(
+                            key: replace.key, replacer: replace.replacer, tags: working
+                        ),
+                        to: &working
+                    )
                 } else {
                     ActionGroupRunner.apply(action, to: &working, url: url)
                 }
@@ -90,23 +122,8 @@ public enum ActionGroupRunner {
         case let .changeCase(key, letterCase):
             applyEdits(QuickActionPlanner.changeCase(key, to: letterCase, tags: tags), to: &tags)
 
-        case let .findReplace(
-            key,
-            find,
-            replace,
-            regex,
-            caseInsensitive,
-            groupReferences,
-            wholeField
-        ):
-            applyEdits(
-                QuickActionPlanner.findReplace(
-                    key: key, find: find, replace: replace, regex: regex,
-                    caseInsensitive: caseInsensitive, groupReferences: groupReferences,
-                    wholeField: wholeField ?? false, tags: tags
-                ),
-                to: &tags
-            )
+        case .findReplace:
+            break // handled by `Prepared.result` with the replacer built once (#96)
 
         case let .copyField(from, to, move):
             applyEdits(

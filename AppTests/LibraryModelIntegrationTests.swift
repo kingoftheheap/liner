@@ -512,6 +512,26 @@ private enum Harness {
     #expect(TagStore.read(url: url)?.tags.first(TagKey.comment) == nil)
 }
 
+/// #96: a saved edit whose regex Find & Replace runs out of time says so, instead of
+/// leaving values unchanged with no message.
+@MainActor
+@Test func savedEditSaysWhenAPatternWasStopped() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([url], selectingAll: true)
+    model.setField(TagKey.title, value: String(repeating: "a", count: 30) + "b")
+
+    await model.runActionGroup(ActionGroup(name: "Slow", actions: [
+        .findReplace(key: TagKey.title, find: "(a+)+$", replace: "x", regex: true,
+                     caseInsensitive: false, groupReferences: false),
+    ]))
+    #expect(model.alert?.title == "Pattern Stopped")
+    #expect(model.alert?.message ==
+        "A Find & Replace pattern in “Slow” took too long and was stopped, so some values weren't changed. Try a simpler pattern.")
+}
+
 /// M6 (AG-03/04): running a group applies its composed edits, and groups persist.
 @MainActor
 @Test func actionGroupRunsAndPersists() async throws {

@@ -1182,6 +1182,20 @@ final class LibraryModel {
         var edits: [(url: URL, key: String, values: [String])] = []
         var coverRequests: [CoverRequest] = []
         let prepared = ActionGroupRunner.prepare(group)
+        // Said after this run's cover message, if any, so neither hides the other (#96).
+        let alertBefore = alert
+        defer {
+            if prepared.timedOut {
+                let stopped = String(
+                    localized: "A Find & Replace pattern in “\(Self.displayName(group.name))” took too long and was stopped, so some values weren't changed. Try a simpler pattern."
+                )
+                if let shown = alert, shown != alertBefore {
+                    alert = AppAlert(title: shown.title, message: shown.message + "\n\n" + stopped)
+                } else {
+                    alert = AppAlert(title: String(localized: "Pattern Stopped"), message: stopped)
+                }
+            }
+        }
         for track in actionTargets {
             let result = prepared.result(on: track.tags, url: track.url)
             edits += result.edits.map { (url: track.url, key: $0.key, values: $0.values) }
