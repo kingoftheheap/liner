@@ -1,4 +1,5 @@
 import AppKit
+import TagSources
 
 /// Asks before Liner quits with unsaved tag edits (#50). The decision lives in
 /// `LibraryModel.terminationDecision`; the prompt is `UnsavedChangesPrompt`, and
@@ -7,6 +8,15 @@ import AppKit
 final class LinerAppDelegate: NSObject, NSApplicationDelegate {
     /// Set by `LinerApp.init`. A static, not a property, because SwiftUI creates this object.
     static var model: LibraryModel?
+
+    /// Deletes the HTTP disk cache that versions before 1.1.3 left in Library/Caches: it
+    /// holds requests with the Discogs token (#87). Requests no longer use a cache.
+    func applicationDidFinishLaunching(_: Notification) {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+            .first,
+            let id = Bundle.main.bundleIdentifier else { return }
+        HTTPDiskCache.remove(in: caches.appendingPathComponent(id))
+    }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard let model = Self.model else { return .terminateNow }

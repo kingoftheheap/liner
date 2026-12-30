@@ -74,12 +74,16 @@ public enum AudioLibraryScanner {
     }
 
     private static func sortedUnique(_ urls: [URL]) -> [URL] {
-        // Canonicalize first: FileManager's enumerator resolves symlinks (e.g. the
-        // macOS temp dir /var -> /private/var) while caller-built URLs may not, so
-        // the same file can otherwise appear under two path spellings.
+        // Canonicalize the folder first: FileManager's enumerator resolves symlinks (e.g.
+        // the macOS temp dir /var -> /private/var) while caller-built URLs may not, so the
+        // same file can otherwise appear under two path spellings. Only the folder: a
+        // symlinked file must stay a link, so saving and renaming refuse it (NFR-06, #89).
         var seen = Set<String>()
         var result: [URL] = []
-        let canonical = urls.map { $0.resolvingSymlinksInPath() }
+        let canonical = urls.map {
+            $0.deletingLastPathComponent().resolvingSymlinksInPath()
+                .appendingPathComponent($0.lastPathComponent)
+        }
         for url in canonical.sorted(by: { $0.path < $1.path })
             where seen.insert(url.path).inserted
         {
