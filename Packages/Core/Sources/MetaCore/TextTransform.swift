@@ -65,27 +65,44 @@ public enum TextTransform {
             return true
         }
         let letters = chars.filter(\.isLetter)
-        let hasInnerPunctuation = chars.contains { !$0.isLetter && !$0.isWhitespace }
+        // An apostrophe makes a contraction (IT'S), not an acronym (#90).
+        let hasInnerPunctuation = chars.contains {
+            !$0.isLetter && !$0.isWhitespace && !apostrophes.contains($0)
+        }
         return letters.count >= 2 && letters.allSatisfy(\.isUppercase) && hasInnerPunctuation
     }
 
     /// Title-cases a word: capitalizes the first letter of each run of letters — so
     /// subwords after hyphens/slashes/apostrophes get capitalized (Jean-Luc, O'Brien) —
-    /// and lowercases the rest.
+    /// and lowercases the rest. A run of one or two letters after an apostrophe is a
+    /// contraction's ending (it's, don't, you're, 'n') and stays lowercase (#90).
     private static func capitalizeWord(_ word: Substring) -> String {
+        let chars = Array(word)
         var result = ""
-        var atSubwordStart = true
-        for char in word {
-            if char.isLetter {
-                result += atSubwordStart ? char.uppercased() : char.lowercased()
-                atSubwordStart = false
-            } else {
-                result.append(char)
-                atSubwordStart = true
+        var index = 0
+        while index < chars.count {
+            guard chars[index].isLetter else {
+                result.append(chars[index])
+                index += 1
+                continue
             }
+            var end = index
+            while end < chars.count, chars[end].isLetter {
+                end += 1
+            }
+            let run = String(chars[index ..< end]).lowercased()
+            let afterApostrophe = index > 0 && apostrophes.contains(chars[index - 1])
+            if afterApostrophe, end - index <= 2 {
+                result += run
+            } else {
+                result += run.prefix(1).uppercased() + run.dropFirst()
+            }
+            index = end
         }
         return result
     }
+
+    private static let apostrophes: Set<Character> = ["'", "\u{2019}"]
 
     /// Splits on single spaces, keeping the separators (as empty strings between runs)
     /// so `joined()` reconstructs the original spacing.
