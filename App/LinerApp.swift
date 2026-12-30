@@ -355,11 +355,13 @@ private struct SavedEditsMenuItems: View {
 /// VoiceOver because the message is announced and also shown in the status bar.
 private struct FlashBanner: View {
     let text: String
+    let kind: LibraryModel.FlashKind
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            // A refusal (a drop that wasn't added) gets a red cross, not the success check (#94).
+            Image(systemName: kind == .refused ? "xmark.circle.fill" : "checkmark.circle.fill")
+                .foregroundStyle(kind == .refused ? .red : .green)
                 .accessibilityHidden(true)
             Text(text)
         }
@@ -410,7 +412,7 @@ struct ContentView: View {
                 }
                 .overlay(alignment: .bottom) {
                     if let text = model.flash, !model.isLoading {
-                        FlashBanner(text: text)
+                        FlashBanner(text: text, kind: model.flashKind)
                             .padding(.bottom, 16)
                             .transition(.opacity)
                     }
@@ -524,11 +526,10 @@ struct ContentView: View {
         // closed: this frame would otherwise also cap the minimum with the panel open.
         .frame(minWidth: model.showsTagPanel ? nil : 860)
         .dropDestination(for: URL.self) { urls, _ in
-            // A drop that would be ignored (no supported audio files, a prompt is up, or
-            // Quit is waiting) is refused, so Finder shows it was not accepted.
-            guard model.canAcceptDrop(urls) else { return false }
-            Task { await model.requestDrop(urls, audioChecked: true) }
-            return true
+            // A drop that would be ignored (no supported audio files, busy, a prompt is up,
+            // or Quit is waiting) is refused, so Finder shows it was not accepted, and the
+            // status bar says why (#94).
+            model.handleDrop(urls)
         }
         .sheet(isPresented: Binding(get: { model.needsOnboarding }, set: { _ in })) {
             FirstLaunchSheet(model: model)

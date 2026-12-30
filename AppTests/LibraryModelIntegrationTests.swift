@@ -2254,6 +2254,7 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
     model.setField("ARTIST", value: "Typed")
     await model.saveChanges()
     #expect(model.flash == "Saved 1 file.")
+    #expect(model.flashKind == .success)
     #expect(model.statusText == model.flash)
 
     model.flashDuration = .milliseconds(50)
@@ -2741,6 +2742,44 @@ private func fileCount(under dir: URL) -> Int {
     #expect(s.model.canAcceptDrop([s.other]))
 }
 
+/// #94: a drop while the app is busy (a sheet open, a load, a rename or a restore)
+/// would start a second load racing the first, so it is refused, as Open Folder is.
+@MainActor
+@Test func dropIsRefusedWhileBusy() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    s.model.activeSheet = .rename
+    #expect(s.model.isBusy)
+    #expect(!s.model.canAcceptDrop([s.other]))
+    await s.model.requestDrop([s.other])
+    #expect(s.names == ["edited.flac"])
+    s.model.activeSheet = nil
+    #expect(s.model.canAcceptDrop([s.other]))
+}
+
+/// #94 (hand check): a refused drop says why in the status bar; macOS only slides the
+/// icon back.
+@MainActor
+@Test func refusedDropSaysWhy() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    s.model.activeSheet = .rename
+    #expect(!s.model.handleDrop([s.other]))
+    #expect(s.model.flash == "Finish or cancel the open window first, then drop again.")
+    #expect(s.model.flashKind == .refused)
+    s.model.activeSheet = nil
+
+    let notes = s.dir.appendingPathComponent("notes.txt")
+    try Data("x".utf8).write(to: notes)
+    #expect(!s.model.handleDrop([notes]))
+    #expect(s.model.flash == "That drop has no audio files Liner can open.")
+    #expect(s.model.flashKind == .refused)
+
+    #expect(s.model.handleDrop([s.other]))
+    await waitUntil { s.names.count == 2 }
+    #expect(s.names == ["edited.flac", "other.flac"])
+}
+
 @MainActor
 @Test func dropDontSaveMergesAndDropsEdits() async throws {
     let s = try await GuardSetup.make()
@@ -2971,6 +3010,54 @@ private func fileCount(under dir: URL) -> Int {
     #expect(log.calls.map(\.proceed) == [true])
     #expect(log.prompts == 0)
     #expect(s.titleOnDisk(s.edited) == "Unsaved")
+}
+
+/// #94: Quit during a rename waits for the files to be moved, then quits without asking,
+/// so no file is left under a temporary name and the batch isn't half done.
+@MainActor
+@Test func quitDuringRenameWaitsForIt() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    let log = FinishLog()
+    log.attach(to: s.model)
+    let rename = Task { await s.model.performRename(pattern: "renamed") }
+    await waitUntil { s.model.runningFileMove != nil }
+    try #require(s.model.runningFileMove != nil)
+    #expect(s.model.terminationDecision() == .later)
+    #expect(s.model.statusText == "Quitting after the rename finishes.")
+    #expect(s.model.terminationDecision() == .cancel) // already waiting
+    await rename.value
+    await waitUntil { !log.calls.isEmpty }
+    #expect(log.calls.map(\.proceed) == [true])
+    #expect(log.prompts == 0)
+    #expect(FileManager.default.fileExists(
+        atPath: s.edited.deletingLastPathComponent().appendingPathComponent("renamed.flac").path
+    ))
+}
+
+/// #94: Quit during a restore waits for it, so no hidden restore file is left behind.
+@MainActor
+@Test func quitDuringRestoreWaitsForIt() async throws {
+    let s = try await GuardSetup.make()
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    await s.model.saveChanges()
+    let target = try #require(s.model.restoreTarget)
+    let backup = try #require(s.model.backups(for: target).first)
+    let log = FinishLog()
+    log.attach(to: s.model)
+    let restore = Task { await s.model.restoreBackup(backup, to: target) }
+    await waitUntil { s.model.runningFileMove != nil }
+    try #require(s.model.runningFileMove != nil)
+    #expect(s.model.terminationDecision() == .later)
+    #expect(s.model.statusText == "Quitting after the restore finishes.")
+    await restore.value
+    await waitUntil { !log.calls.isEmpty }
+    #expect(log.calls.map(\.proceed) == [true])
+    #expect(s.titleOnDisk(s.edited) != "Unsaved") // the backup from before the save is back
+    let hidden = try FileManager.default.contentsOfDirectory(
+        atPath: s.edited.deletingLastPathComponent().path
+    ).filter { $0.hasPrefix(".") }
+    #expect(hidden.isEmpty)
 }
 
 /// Review M5: if the running save fails, the edits are still unsaved, so Quit asks.

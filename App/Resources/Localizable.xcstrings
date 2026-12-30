@@ -694,6 +694,7 @@
     "Find" : {},
     "Find & Replace" : {},
     "Finding pauses near each chapter…" : {},
+    "Finish or cancel the open window first, then drop again." : {},
     "Fix \"%@\" (and %lld more) before testing." : {
       "localizations" : {
         "en" : {
@@ -782,6 +783,7 @@
     "Liner Help" : {},
     "Liner includes TagLib (GNU LGPL 2.1) and UTF8-CPP (Boost Software License 1.0). The license texts are inside the app, in Contents/Resources." : {},
     "Liner is free software under the GNU General Public License version 3. It comes with no warranty." : {},
+    "Liner was busy, so the drop wasn't added. Drop again." : {},
     "Loading" : {},
     "Loading release…" : {},
     "Loading…" : {},
@@ -996,6 +998,10 @@
     },
     "Quick actions: import from filename, change case, find and replace, copy fields" : {},
     "Quick Actions…" : {},
+    "Quitting after the rename finishes." : {},
+    "Quitting after the restore finishes." : {},
+    "Quitting after the save finishes." : {},
+    "Quitting after the saved edit finishes." : {},
     "Rate limited (HTTP 429)." : {},
     "Raw: %@" : {},
     "Read-only" : {},
@@ -1203,6 +1209,7 @@
       "comment" : "Section title: try the custom source with a live request."
     },
     "Testing" : {},
+    "That drop has no audio files Liner can open." : {},
     "The built request URL is malformed." : {},
     "The chapter list can't be used: its lengths are missing or wrong." : {},
     "The current file is backed up first, so you can undo this." : {},
