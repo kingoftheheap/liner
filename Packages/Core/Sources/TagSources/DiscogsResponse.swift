@@ -39,12 +39,18 @@ public enum DiscogsResponse {
             }
             return !track.position.isEmpty
         }
-        let tracks = keptTracks.enumerated().map { index, track in
-            SourceTrack(
-                position: index + 1,
+        // Each disc's tracks are numbered from 1 within it ("2-3" is disc 2, track 3),
+        // as MusicBrainz numbers them, so a disc's Track tags match (#92). Positions
+        // without a disc ("A1", "B2", "7") are all disc 1, numbered straight through.
+        var countOnDisc: [Int: Int] = [:]
+        let tracks = keptTracks.map { track in
+            let disc = discNumber(from: track.position)
+            countOnDisc[disc, default: 0] += 1
+            return SourceTrack(
+                position: countOnDisc[disc] ?? 1,
                 title: track.title,
                 artist: nil,
-                discNumber: discNumber(from: track.position)
+                discNumber: disc
             )
         }
         return SourceRelease(
@@ -92,12 +98,13 @@ public enum DiscogsResponse {
     }
 
     /// Parses the leading disc number from a tracklist position like
-    /// "2-3" (→ 2); defaults to 1 when there's no "-"-separated prefix.
+    /// "2-3" or "CD2-3" (→ 2); defaults to 1 when there's no "-"-separated prefix.
     private static func discNumber(from position: String) -> Int {
         guard let dashIndex = position.firstIndex(of: "-") else {
             return 1
         }
-        return Int(position[position.startIndex ..< dashIndex]) ?? 1
+        let prefix = position[position.startIndex ..< dashIndex].drop { $0.isLetter }
+        return Int(prefix).map { max($0, 1) } ?? 1
     }
 }
 

@@ -32,3 +32,20 @@ private func fixture(_ name: String) throws -> Data {
     #expect(url?.absoluteString == "https://i.discogs.com/primary.jpg") // first image
     #expect(DiscogsResponse.coverURL(from: Data("{}".utf8)) == nil) // no images → nil
 }
+
+/// #92: Discogs numbers a multi-disc release "1-1" … "2-2"; each disc's tracks are
+/// numbered from 1 within it, as MusicBrainz does, and a "CD2-1" prefix still gives disc 2.
+@Test func decodesDiscogsDiscPositions() throws {
+    let json = Data("""
+    {"id": 1, "title": "T", "artists": [{"name": "A"}], "tracklist": [
+      {"position": "1-1", "title": "Alpha", "type_": "track"},
+      {"position": "1-2", "title": "Bravo", "type_": "track"},
+      {"position": "", "title": "Disc Two", "type_": "heading"},
+      {"position": "2-1", "title": "Charlie", "type_": "track"},
+      {"position": "CD2-2", "title": "Delta", "type_": "track"}
+    ]}
+    """.utf8)
+    let tracks = try DiscogsResponse.release(from: json).tracks
+    #expect(tracks.map(\.discNumber) == [1, 1, 2, 2])
+    #expect(tracks.map(\.position) == [1, 2, 1, 2])
+}

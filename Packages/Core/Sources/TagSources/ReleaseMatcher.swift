@@ -115,8 +115,11 @@ public enum ReleaseMatcher {
 
     /// Today's matcher: unique track number, else list order.
     private static func tagOrOrderPlan(release: SourceRelease, files: [LoadedTrack]) -> MatchPlan {
-        let numbers = files.compactMap { trackNumber(of: $0) }
-        let byNumber = numbers.count == files.count && Set(numbers).count == files.count
+        // Disc and Track together, so both discs of a set can be open at once (#92).
+        let keys = files.compactMap { file in
+            trackNumber(of: file).map { DiscTrack(disc: discNumber(of: file), track: $0) }
+        }
+        let byNumber = keys.count == files.count && Set(keys).count == files.count
 
         var pairs: [MatchPair] = []
         var unmatchedFiles: [URL] = []
@@ -129,37 +132,30 @@ public enum ReleaseMatcher {
         if byNumber {
             // MusicBrainz gives each medium of a multi-disc release its own
             // 1-based positions, so `position` alone can collide across
-            // discs (disc1 pos1, disc2 pos1, …). Disambiguate duplicates by
-            // title similarity to the file's current title, so a file never
-            // pairs with more than one source track and vice versa.
-            let filesInOrder = files
-                .sorted { (trackNumber(of: $0) ?? 0) < (trackNumber(of: $1) ?? 0) }
+            // discs (disc1 pos1, disc2 pos1, …). Among the tracks with the
+            // file's number, the one on the file's Disc tag wins (#92), then
+            // the closest title to the file's current title, then the lower
+            // disc, so a file never pairs with more than one source track and
+            // vice versa.
+            let filesInOrder = files.sorted {
+                (discNumber(of: $0), trackNumber(of: $0) ?? 0)
+                    < (discNumber(of: $1), trackNumber(of: $1) ?? 0)
+            }
             orderedFiles = filesInOrder.map(\.url)
             var usedTrackIndices: Set<Int> = []
             for file in filesInOrder {
                 guard let number = trackNumber(of: file) else { continue }
                 let fileTitle = file.tags.first(TagKey.title) ?? ""
-                var bestIndex: Int?
-                var bestScore = -1.0
-                for (index, sourceTrack) in release.tracks.enumerated() {
-                    guard sourceTrack.position == number, !usedTrackIndices.contains(index) else {
-                        continue
-                    }
-                    let score = similarity(fileTitle, sourceTrack.title)
-                    if let currentBest = bestIndex {
-                        let currentTrack = release.tracks[currentBest]
-                        if score > bestScore ||
-                            (score == bestScore && sourceTrack.discNumber < currentTrack
-                                .discNumber)
-                        {
-                            bestIndex = index
-                            bestScore = score
-                        }
-                    } else {
-                        bestIndex = index
-                        bestScore = score
-                    }
+                let fileDisc = leadingNumber(file.tags.first(TagKey.disc))
+                func rank(_ track: SourceTrack) -> (Int, Double, Int) {
+                    (track.discNumber == fileDisc ? 1 : 0,
+                     similarity(fileTitle, track.title), -track.discNumber)
                 }
+                let bestIndex = release.tracks.indices
+                    .filter {
+                        release.tracks[$0].position == number && !usedTrackIndices.contains($0)
+                    }
+                    .max { rank(release.tracks[$0]) < rank(release.tracks[$1]) }
                 if let bestIndex {
                     usedTrackIndices.insert(bestIndex)
                     pairs.append(makePair(file: file, track: release.tracks[bestIndex]))
@@ -175,7 +171,7 @@ public enum ReleaseMatcher {
         } else {
             // Music only: an audiobook's Track numbers come from list position, so its
             // titles must keep list order too.
-            let sortedTracks = release.tracks.sorted(by: { $0.position < $1.position })
+            let sortedTracks = release.tracks.sorted(by: discThenPosition)
             let byName = release.isAudiobook ? [:] : nameMatches(listFiles, sortedTracks)
             for (file, track) in byName {
                 pairs.append(makePair(file: listFiles[file], track: sortedTracks[track]))
@@ -192,12 +188,12 @@ public enum ReleaseMatcher {
             unmatchedFiles = leftFiles.dropFirst(count).map { listFiles[$0].url }
             unmatchedTracks = leftTracks.dropFirst(count).map { sortedTracks[$0] }
             if !byName.isEmpty {
-                orderedFiles = pairs.sorted { $0.track.position < $1.track.position }
+                orderedFiles = pairs.sorted { discThenPosition($0.track, $1.track) }
                     .map(\.fileURL) + unmatchedFiles
             }
         }
 
-        pairs.sort { $0.track.position < $1.track.position }
+        pairs.sort { discThenPosition($0.track, $1.track) }
         return MatchPlan(
             pairs: pairs,
             unmatchedFiles: unmatchedFiles,
@@ -713,6 +709,16 @@ public enum ReleaseMatcher {
     /// by name only, which says nothing about a book's order.
     public static func orderIsKnown(_ ordered: [LoadedTrack]) -> Bool {
         trackKeys(ordered) != nil || FilenameHints.namesCountUp(ordered.map(\.url))
+    }
+
+    private struct DiscTrack: Hashable {
+        let disc: Int
+        let track: Int
+    }
+
+    /// Release order: disc by disc, each disc by position (#92).
+    private static func discThenPosition(_ a: SourceTrack, _ b: SourceTrack) -> Bool {
+        (a.discNumber, a.position) < (b.discNumber, b.position)
     }
 
     private static func trackNumber(of file: LoadedTrack) -> Int? {
