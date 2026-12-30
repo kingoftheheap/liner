@@ -100,3 +100,58 @@ private func track(_ path: String, _ fields: [String: [String]]) -> LoadedTrack 
 private func st(_ position: Int, _ title: String) -> SourceTrack {
     SourceTrack(position: position, title: title, artist: nil, discNumber: 1)
 }
+
+// MARK: Multi-disc releases (#92)
+
+/// Four tracks: two discs, each numbered from 1, as MusicBrainz and iTunes give them.
+private let twoDiscRelease = SourceRelease(
+    id: "r", title: "X", artist: "A", date: nil,
+    tracks: [
+        SourceTrack(position: 1, title: "Alpha", artist: nil, discNumber: 1),
+        SourceTrack(position: 2, title: "Bravo", artist: nil, discNumber: 1),
+        SourceTrack(position: 1, title: "Charlie", artist: nil, discNumber: 2),
+        SourceTrack(position: 2, title: "Delta", artist: nil, discNumber: 2),
+    ],
+    coverArtAvailable: false
+)
+
+private func pairedTrack(_ plan: MatchPlan, _ name: String) -> SourceTrack? {
+    plan.pairs.first { $0.fileURL.lastPathComponent == name }?.track
+}
+
+/// #92: files paired in list order take a multi-disc release disc by disc, not
+/// d1t1, d2t1, d1t2, ….
+@Test func listOrderTakesMultiDiscTracksDiscByDisc() {
+    let files = ["01", "02", "03", "04"].map { track("/m/\($0).mp3", [:]) }
+    let plan = ReleaseMatcher.plan(release: twoDiscRelease, files: files)
+    #expect(pairedTrack(plan, "01.mp3")?.title == "Alpha")
+    #expect(pairedTrack(plan, "02.mp3")?.title == "Bravo")
+    #expect(pairedTrack(plan, "03.mp3")?.title == "Charlie")
+    #expect(pairedTrack(plan, "04.mp3")?.title == "Delta")
+    #expect(plan.pairs.map(\.track.title) == ["Alpha", "Bravo", "Charlie", "Delta"])
+}
+
+/// #92: a file's Disc tag picks the track on that disc when track numbers match.
+@Test func trackNumberMatchingPrefersTheFilesDisc() {
+    let files = [track("/m/a.mp3", ["TRACKNUMBER": ["1"], "DISCNUMBER": ["2"]]),
+                 track("/m/b.mp3", ["TRACKNUMBER": ["2"], "DISCNUMBER": ["2/2"]])]
+    let plan = ReleaseMatcher.plan(release: twoDiscRelease, files: files)
+    #expect(pairedTrack(plan, "a.mp3")?.title == "Charlie")
+    #expect(pairedTrack(plan, "b.mp3")?.title == "Delta")
+    #expect(pairedTrack(plan, "b.mp3")?.discNumber == 2)
+}
+
+/// #92: with both discs open, Track numbers repeat across discs; Disc and Track
+/// together still give every file its track, whatever the list order.
+@Test func bothDiscsOpenMatchByDiscAndTrack() {
+    let files = [track("/m/a.mp3", ["TRACKNUMBER": ["1"], "DISCNUMBER": ["2"]]),
+                 track("/m/b.mp3", ["TRACKNUMBER": ["1"], "DISCNUMBER": ["1"]]),
+                 track("/m/c.mp3", ["TRACKNUMBER": ["2"], "DISCNUMBER": ["2"]]),
+                 track("/m/d.mp3", ["TRACKNUMBER": ["2"], "DISCNUMBER": ["1"]])]
+    let plan = ReleaseMatcher.plan(release: twoDiscRelease, files: files)
+    #expect(pairedTrack(plan, "a.mp3")?.title == "Charlie")
+    #expect(pairedTrack(plan, "b.mp3")?.title == "Alpha")
+    #expect(pairedTrack(plan, "c.mp3")?.title == "Delta")
+    #expect(pairedTrack(plan, "d.mp3")?.title == "Bravo")
+    #expect(plan.orderedFiles.map(\.lastPathComponent) == ["b.mp3", "d.mp3", "a.mp3", "c.mp3"])
+}
