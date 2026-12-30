@@ -407,7 +407,9 @@ struct TagSourceSheet: View {
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(plan.pairs, id: \.fileURL) { pair in
+                        ForEach(Self.inListOrder(plan.pairs, list: model.tracks.map(\.url)),
+                                id: \.fileURL)
+                        { pair in
                             HStack(spacing: 10) {
                                 if showsLengths(plan.mode) {
                                     Toggle(
@@ -463,7 +465,7 @@ struct TagSourceSheet: View {
                             Divider().padding(.vertical, 4)
                             if !plan.unmatchedFiles.isEmpty {
                                 Text(
-                                    "\(unmatchedFilesLabel(plan, release: release)) \(plan.unmatchedFiles.map(\.lastPathComponent).joined(separator: ", "))"
+                                    "\(unmatchedFilesLabel(plan, release: release)) \(Self.inListOrder(plan.unmatchedFiles, list: model.tracks.map(\.url)).map(\.lastPathComponent).joined(separator: ", "))"
                                 )
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -576,6 +578,29 @@ struct TagSourceSheet: View {
     }
 
     /// One note per kind of warning mark in the preview list, with how many rows carry it.
+    /// The preview lists files in the file list's order, whatever the release's track
+    /// order (#106). Files not in the list keep their order, after the rest.
+    static func inListOrder(_ pairs: [MatchPair], list: [URL]) -> [MatchPair] {
+        inListOrder(pairs, list: list, url: \.fileURL)
+    }
+
+    static func inListOrder(_ files: [URL], list: [URL]) -> [URL] {
+        inListOrder(files, list: list, url: \.self)
+    }
+
+    private static func inListOrder<Item>(
+        _ items: [Item], list: [URL], url: (Item) -> URL
+    ) -> [Item] {
+        var position: [URL: Int] = [:]
+        for (index, file) in list.enumerated() where position[file] == nil {
+            position[file] = index
+        }
+        return items.enumerated().sorted {
+            (position[url($0.element)] ?? list.count, $0.offset)
+                < (position[url($1.element)] ?? list.count, $1.offset)
+        }.map(\.element)
+    }
+
     static func warningNotes(_ pairs: [MatchPair]) -> [String] {
         let doubtful = pairs.count(where: titleIsDoubtful)
         let wrongLength = pairs.count { $0.fits == false }
