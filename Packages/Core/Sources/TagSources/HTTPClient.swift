@@ -21,10 +21,12 @@ public enum BusyRetry {
     /// Retries after the first try.
     public static let retries = 3
 
-    /// The reply's `Retry-After` in seconds, kept between 1 and 10 (1 when absent or a date).
+    /// The reply's `Retry-After` in seconds, kept between 1 and 10 (1 when absent, a date,
+    /// or not a finite number: `Double` reads "nan", and waiting NaN seconds crashes, #88).
     static func wait(for response: HTTPURLResponse) -> TimeInterval {
-        let asked = response.value(forHTTPHeaderField: "Retry-After")
-            .flatMap { Double($0.trimmingCharacters(in: .whitespaces)) } ?? 1
+        guard let asked = response.value(forHTTPHeaderField: "Retry-After")
+            .flatMap({ Double($0.trimmingCharacters(in: .whitespaces)) }),
+            asked.isFinite else { return 1 }
         return min(max(asked, 1), 10)
     }
 }
@@ -100,11 +102,20 @@ public extension SourceError {
     }
 }
 
-/// Real network implementation, wrapping `URLSession.shared`.
+/// Real network implementation, on a session that caches nothing.
 public struct URLSessionHTTPClient: HTTPClient {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    /// No URL cache: a cached response is stored with its request, which carries the Discogs
+    /// token in a header and can carry a custom source's secret in the URL (#87).
+    public static let uncachedSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
+
+    public init(session: URLSession = URLSessionHTTPClient.uncachedSession) {
         self.session = session
     }
 
@@ -120,6 +131,17 @@ public struct URLSessionHTTPClient: HTTPClient {
             return (data, httpResponse)
         } catch let error as URLError where error.code == .notConnectedToInternet {
             throw SourceError.offline
+        }
+    }
+}
+
+/// The disk cache Liner's requests used before #87, which holds requests with their secrets.
+public enum HTTPDiskCache {
+    /// Deletes the URL cache files in `folder` (Liner's folder in Library/Caches) and keeps
+    /// anything else there. Does nothing when they're absent.
+    public static func remove(in folder: URL) {
+        for name in ["Cache.db", "Cache.db-shm", "Cache.db-wal", "fsCachedData"] {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
     }
 }

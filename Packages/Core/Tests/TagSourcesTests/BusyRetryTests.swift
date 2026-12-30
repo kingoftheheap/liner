@@ -30,6 +30,13 @@ import Testing
     #expect(await client.pauses == [10, 1, 1])
 }
 
+@Test func aWaitThatIsNotANumberIsOneSecond() async throws {
+    let client = SequenceHTTP([(503, "nan"), (503, "inf"), (200, nil)])
+    _ = try await client.get(url, limiter: nil)
+
+    #expect(await client.pauses == [1, 1])
+}
+
 @Test func otherFailuresAreNotRetried() async throws {
     let client = SequenceHTTP([(500, "1"), (200, nil)])
     let (_, response) = try await client.get(url, limiter: nil)

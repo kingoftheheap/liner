@@ -225,3 +225,25 @@ private func track(_ path: String, _ fields: [String: [String]]) -> LoadedTrack 
     #expect(dropped.map(\.path) == [real.path])
     #expect(!dropped[0].path.contains("/linked/"))
 }
+
+/// A symlinked audio file in an opened folder stays a link, so saving and renaming refuse it
+/// (NFR-06) instead of acting on the file it points to in another folder (#89).
+@Test func scannerKeepsLinkedFilesAsLinks() throws {
+    let fm = FileManager.default
+    let work = fm.temporaryDirectory.appendingPathComponent("scf-\(UUID().uuidString)")
+    let root = work.appendingPathComponent("root")
+    let elsewhere = work.appendingPathComponent("elsewhere")
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: work) }
+    let real = elsewhere.appendingPathComponent("real.mp3")
+    try "AUDIO".write(to: real, atomically: true, encoding: .utf8)
+    let link = root.appendingPathComponent("link.mp3")
+    try fm.createSymbolicLink(at: link, withDestinationURL: real)
+
+    for found in [AudioLibraryScanner.scan(directory: root), AudioLibraryScanner.expand([link])] {
+        #expect(found.map(\.lastPathComponent) == ["link.mp3"])
+        #expect(found.allSatisfy { !$0.path.contains("/elsewhere/") })
+        #expect(throws: (any Error).self) { try FileSafety.assertNotSymlink(found[0]) }
+    }
+}
