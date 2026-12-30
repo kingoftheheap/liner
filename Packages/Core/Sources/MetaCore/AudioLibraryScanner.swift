@@ -84,11 +84,24 @@ public enum AudioLibraryScanner {
             $0.deletingLastPathComponent().resolvingSymlinksInPath()
                 .appendingPathComponent($0.lastPathComponent)
         }
-        for url in canonical.sorted(by: { $0.path < $1.path })
-            where seen.insert(url.path).inserted
-        {
+        for url in canonical.sorted(by: finderOrder) where seen.insert(url.path).inserted {
             result.append(url)
         }
         return result
+    }
+
+    /// Finder's order (#93): path components compared one by one with
+    /// `localizedStandardCompare`, so numbers sort by value (Chapter 2 before
+    /// Chapter 10) and case doesn't split the list. Names Finder counts as equal
+    /// fall back to byte order, so the order is always the same.
+    private static func finderOrder(_ a: URL, _ b: URL) -> Bool {
+        for (left, right) in zip(a.pathComponents, b.pathComponents) where left != right {
+            switch left.localizedStandardCompare(right) {
+            case .orderedAscending: return true
+            case .orderedDescending: return false
+            case .orderedSame: return left < right
+            }
+        }
+        return a.pathComponents.count < b.pathComponents.count
     }
 }
