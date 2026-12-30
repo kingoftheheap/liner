@@ -80,6 +80,20 @@ import Testing
     #expect(TextTransform.changeCase("o'brien", to: .title) == "O'Brien")
 }
 
+/// #90: a contraction's ending (one or two letters after an apostrophe) stays lowercase,
+/// with a straight or a curly apostrophe; a longer run is a name part and is capitalized.
+@Test func titleCaseKeepsContractionEndingsLowercase() {
+    #expect(TextTransform.changeCase("don't stop me now", to: .title) == "Don't Stop Me Now")
+    #expect(TextTransform
+        .changeCase("it's i'm you're we've they'll he'd", to: .title)
+        == "It's I'm You're We've They'll He'd")
+    #expect(TextTransform.changeCase("IT\u{2019}S MY LIFE", to: .title) == "It\u{2019}s My Life")
+    #expect(TextTransform.changeCase("rock 'n' roll", to: .title) == "Rock 'n' Roll")
+    #expect(TextTransform.changeCase("d'angelo", to: .title) == "D'Angelo")
+    // All capitals with an apostrophe is a contraction, not an acronym like R.E.M.
+    #expect(TextTransform.changeCase("IT'S MY LIFE", to: .sentence) == "It's my life")
+}
+
 /// #15 (review): Sentence case must not flatten a camelCase word that owns the first
 /// letter when the leading token has no letters.
 @Test func sentenceCaseKeepsLeadingCamelCaseAfterSymbolToken() {
