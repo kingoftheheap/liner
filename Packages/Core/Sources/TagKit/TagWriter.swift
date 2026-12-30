@@ -55,7 +55,7 @@ public enum TagWriter {
                 (ext.isEmpty ? "" : ".\(ext)")
         )
 
-        try fm.copyItem(at: url, to: tmp)
+        try FileSafety.copyUnlocked(url, to: tmp)
         var cleanupTmp = true
         defer { if cleanupTmp { try? fm.removeItem(at: tmp) } }
 

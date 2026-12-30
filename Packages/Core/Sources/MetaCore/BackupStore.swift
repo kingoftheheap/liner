@@ -36,7 +36,7 @@ public struct BackupStore: Sendable {
 
         let name = "\(Self.baseName(source.lastPathComponent)).\(Self.stamp(date)).bak"
         let destination = FileSafety.uniqueSibling(folder.appendingPathComponent(name))
-        try FileManager.default.copyItem(at: source, to: destination)
+        try FileSafety.copyUnlocked(source, to: destination)
         if prune {
             self.prune(source)
         }
@@ -202,7 +202,7 @@ public struct BackupStore: Sendable {
             .appendingPathComponent(
                 ".liner-restore-\(UUID().uuidString)" // no file name in it: fits any name (#37)
             )
-        try fm.copyItem(at: backup, to: staged)
+        try FileSafety.copyUnlocked(backup, to: staged)
         var made: URL?
         do {
             made = try self.backup(target, prune: false)

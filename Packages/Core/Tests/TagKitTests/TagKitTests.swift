@@ -328,3 +328,32 @@ func tagWriterKeepsOtherFieldsInEveryFormat(fixture: String) throws {
     #expect(kept.count == 2)
     #expect(kept.last == newer)
 }
+
+/// #95: a locked file (Finder ▸ Get Info ▸ Locked) isn't saved, and the failed save leaves
+/// no backup and no hidden temp copy behind. Copies of a locked file are locked too, so
+/// Liner unlocks its own copies; otherwise they could never be deleted.
+@Test func lockedFileSaveFailsAndLeavesNothingBehind() throws {
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent("locked-\(UUID().uuidString)")
+    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("locked.flac")
+    try fm.copyItem(atPath: Fixtures.copyToTemp("sample.flac"), toPath: url.path)
+    let root = fm.temporaryDirectory.appendingPathComponent("locked-backups-\(UUID().uuidString)")
+    let store = BackupStore(root: root, keepPerFile: 2)
+    try fm.setAttributes([.immutable: true], ofItemAtPath: url.path)
+    defer {
+        for dir in [folder, root] {
+            for path in fm.subpaths(atPath: dir.path) ?? [] {
+                try? fm.setAttributes([.immutable: false],
+                                      ofItemAtPath: dir.appendingPathComponent(path).path)
+            }
+            try? fm.removeItem(at: dir)
+        }
+    }
+
+    #expect(throws: (any Error).self) {
+        try TagWriter.update(path: url.path, backup: store) { $0.setValues(["x"], forKey: "TITLE") }
+    }
+    #expect(store.backups(for: url).isEmpty)
+    #expect(try fm.contentsOfDirectory(atPath: folder.path).sorted() == ["locked.flac"])
+}
