@@ -355,11 +355,13 @@ private struct SavedEditsMenuItems: View {
 /// VoiceOver because the message is announced and also shown in the status bar.
 private struct FlashBanner: View {
     let text: String
+    let kind: LibraryModel.FlashKind
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            // A refusal (a drop that wasn't added) gets a red cross, not the success check (#94).
+            Image(systemName: kind == .refused ? "xmark.circle.fill" : "checkmark.circle.fill")
+                .foregroundStyle(kind == .refused ? .red : .green)
                 .accessibilityHidden(true)
             Text(text)
         }
@@ -410,7 +412,7 @@ struct ContentView: View {
                 }
                 .overlay(alignment: .bottom) {
                     if let text = model.flash, !model.isLoading {
-                        FlashBanner(text: text)
+                        FlashBanner(text: text, kind: model.flashKind)
                             .padding(.bottom, 16)
                             .transition(.opacity)
                     }

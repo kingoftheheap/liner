@@ -2254,6 +2254,7 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
     model.setField("ARTIST", value: "Typed")
     await model.saveChanges()
     #expect(model.flash == "Saved 1 file.")
+    #expect(model.flashKind == .success)
     #expect(model.statusText == model.flash)
 
     model.flashDuration = .milliseconds(50)
@@ -2765,12 +2766,14 @@ private func fileCount(under dir: URL) -> Int {
     s.model.activeSheet = .rename
     #expect(!s.model.handleDrop([s.other]))
     #expect(s.model.flash == "Finish or cancel the open window first, then drop again.")
+    #expect(s.model.flashKind == .refused)
     s.model.activeSheet = nil
 
     let notes = s.dir.appendingPathComponent("notes.txt")
     try Data("x".utf8).write(to: notes)
     #expect(!s.model.handleDrop([notes]))
     #expect(s.model.flash == "That drop has no audio files Liner can open.")
+    #expect(s.model.flashKind == .refused)
 
     #expect(s.model.handleDrop([s.other]))
     await waitUntil { s.names.count == 2 }

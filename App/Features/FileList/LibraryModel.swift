@@ -127,8 +127,16 @@ final class LibraryModel {
 
     // MARK: Flash messages
 
-    /// A short success message shown in the status bar in place of the file count.
+    /// A short message shown over the bottom of the list: a success, or why something
+    /// was refused (#94).
     private(set) var flash: String?
+    /// Whether `flash` reports a success (green check) or a refusal (red cross).
+    private(set) var flashKind: FlashKind = .success
+
+    enum FlashKind {
+        case success, refused
+    }
+
     var flashDuration: Duration = .seconds(4)
     private var flashTask: Task<Void, Never>?
 
@@ -138,8 +146,9 @@ final class LibraryModel {
     }
 
     /// Shows `text` in the status bar; a newer flash replaces it and restarts the timer.
-    func showFlash(_ text: String) {
+    func showFlash(_ text: String, kind: FlashKind = .success) {
         flash = text
+        flashKind = kind
         flashTask?.cancel()
         let duration = flashDuration
         flashTask = Task { [weak self] in
@@ -361,16 +370,25 @@ final class LibraryModel {
         // The open prompt, or the Quit in progress, already says what is happening.
         guard pendingUnsavedAction == nil, !quitIsWaitingForWork else { return false }
         if activeSheet != nil {
-            showFlash(String(localized: "Finish or cancel the open window first, then drop again."))
+            showFlash(
+                String(localized: "Finish or cancel the open window first, then drop again."),
+                kind: .refused
+            )
             return false
         }
         if isBusy {
-            showFlash(String(localized: "Liner was busy, so the drop wasn't added. Drop again."))
+            showFlash(
+                String(localized: "Liner was busy, so the drop wasn't added. Drop again."),
+                kind: .refused
+            )
             return false
         }
         // What's left to refuse is a drop with no audio.
         guard canAcceptDrop(urls) else {
-            showFlash(String(localized: "That drop has no audio files Liner can open."))
+            showFlash(
+                String(localized: "That drop has no audio files Liner can open."),
+                kind: .refused
+            )
             return false
         }
         Task { await requestDrop(urls, audioChecked: true) }
