@@ -72,6 +72,10 @@ final class LibraryModel {
     private(set) var isRunningSavedEdit = false
     /// A running split by chapters (#61); Quit cancels it and waits for its cleanup.
     var runningSplit: Task<Void, Never>?
+    /// A running rename or restore, which moves files on disk; Quit waits for it (#94).
+    private(set) var runningFileMove: Task<Void, Never>?
+    /// What Quit says while it waits for `runningFileMove`.
+    private var fileMoveQuitNotice = ""
 
     /// Opens (or brings forward) a panel, under the same rules as `present`.
     func openPanel(_ panel: ToolPanel) {
@@ -348,7 +352,7 @@ final class LibraryModel {
     /// waiting, and the drop holds audio. The drop handler returns this, so Finder shows
     /// an ignored drop as refused. Checks the cheap state first, then the files once.
     func canAcceptDrop(_ urls: [URL]) -> Bool {
-        pendingUnsavedAction == nil && !quitIsWaitingForWork && acceptsDrop(urls)
+        pendingUnsavedAction == nil && !quitIsWaitingForWork && !isBusy && acceptsDrop(urls)
     }
 
     /// Drop entry point: merges now when nothing is unsaved, otherwise asks first.
@@ -356,7 +360,9 @@ final class LibraryModel {
     /// `audioChecked` is true when the caller already ran `canAcceptDrop`, so the dropped
     /// folders are not walked a second time.
     func requestDrop(_ urls: [URL], audioChecked: Bool = false) async {
-        guard pendingUnsavedAction == nil, !quitIsWaitingForWork,
+        // While busy (a sheet, a load, a rename or a restore) a drop would start a second
+        // load racing the first, so it is ignored, as Open Folder is disabled (#94).
+        guard pendingUnsavedAction == nil, !quitIsWaitingForWork, !isBusy,
               audioChecked || acceptsDrop(urls) else { return }
         guard canSave else {
             await addDropped(urls)
@@ -386,14 +392,18 @@ final class LibraryModel {
         if pendingUnsavedAction != nil || quitIsWaitingForWork {
             return .cancel
         }
-        if saveInFlight != nil || isRunningSavedEdit || runningSplit != nil {
+        if saveInFlight != nil || isRunningSavedEdit || runningSplit != nil
+            || runningFileMove != nil
+        {
             quitIsWaitingForWork = true
             quitWaitNotice = if runningSplit != nil {
                 String(localized: "Stopping the split, then quitting.")
+            } else if runningFileMove != nil {
+                fileMoveQuitNotice
             } else if isRunningSavedEdit {
-                "Quitting after the saved edit finishes."
+                String(localized: "Quitting after the saved edit finishes.")
             } else {
-                "Quitting after the save finishes."
+                String(localized: "Quitting after the save finishes.")
             }
             Task { await quitAfterRunningWork() }
             return .later
@@ -418,10 +428,12 @@ final class LibraryModel {
         }
     }
 
-    /// Waits for a running Saved Edits panel run, then for any running save.
+    /// Waits for a running split (cancelled first), rename or restore, Saved Edits panel
+    /// run, then for any running save.
     private func waitForRunningWork() async {
         runningSplit?.cancel()
         await runningSplit?.value
+        await runningFileMove?.value
         await savedEditRun?.value
         while let running = saveInFlight {
             _ = await running.value
@@ -1443,7 +1455,7 @@ final class LibraryModel {
         guard !proposals.isEmpty || !blocked.isEmpty else { return }
         isLoading = true
         let backup = writeBackupStore
-        let outcome = await Task.detached(priority: .userInitiated) { () -> RenameOutcome in
+        let work = Task.detached(priority: .userInitiated) { () -> RenameOutcome in
             // One batch, so swaps and chains run in two phases.
             let result = RenameExecutor.execute(proposals, backup: backup)
             // Surface failures instead of silently skipping the file (#5 review).
@@ -1451,7 +1463,10 @@ final class LibraryModel {
                 + result.failures
                 .map { SaveFailure(url: $0.source, reason: Self.describe($0.error)) }
             return RenameOutcome(moved: result.moved, failures: failures)
-        }.value
+        }
+        let outcome = await whileMovingFiles(
+            String(localized: "Quitting after the rename finishes."), work
+        )
 
         let moved = outcome.moved
         let newURLs = tracks.map { moved[$0.url.standardizedFileURL] ?? $0.url }
@@ -1553,14 +1568,17 @@ final class LibraryModel {
         }
         isLoading = true
         let store = activeBackupStore
-        let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+        let work = Task.detached(priority: .userInitiated) { () -> String? in
             do {
                 try store.restore(backup, to: url)
                 return nil
             } catch {
                 return error.localizedDescription
             }
-        }.value
+        }
+        let failure = await whileMovingFiles(
+            String(localized: "Quitting after the restore finishes."), work
+        )
         if let failure {
             alert = AppAlert(title: String(localized: "Couldn't Restore"), message: failure)
         }
@@ -1568,6 +1586,18 @@ final class LibraryModel {
         if failure == nil {
             showFlash(String(localized: "Restored “\(url.lastPathComponent)”."))
         }
+    }
+
+    /// Runs a rename's or restore's file moves as `runningFileMove`, so Quit waits for
+    /// them (#94); a move stopped halfway can leave files under temporary names.
+    private func whileMovingFiles<Result: Sendable>(
+        _ quitNotice: String, _ work: Task<Result, Never>
+    ) async -> Result {
+        fileMoveQuitNotice = quitNotice
+        runningFileMove = Task { _ = await work.value }
+        let result = await work.value
+        runningFileMove = nil
+        return result
     }
 
     private struct RenameOutcome {
