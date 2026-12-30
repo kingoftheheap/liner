@@ -81,12 +81,15 @@ public struct SplitSource: Sendable, Equatable {
 /// Small owner for an `AudioFileID`.
 final class AudioFile {
     let id: AudioFileID
+    /// The file's name, for read errors.
+    let name: String
     private var isOpen = true
 
     init(reading url: URL) throws {
+        name = url.lastPathComponent
         var id: AudioFileID?
         guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &id) == noErr, let id else {
-            throw SplitError.unreadable(url.lastPathComponent)
+            throw SplitError.unreadable(name)
         }
         self.id = id
     }
@@ -98,6 +101,7 @@ final class AudioFile {
               let id
         else { throw SplitError.writeFailed(url.lastPathComponent) }
         self.id = id
+        name = url.lastPathComponent
         var size: UInt32 = 0
         if AudioFileGetPropertyInfo(source.id, kAudioFilePropertyMagicCookieData, &size, nil) ==
             noErr,
@@ -168,7 +172,7 @@ final class AudioFile {
             let status = AudioFileReadPacketData(id, false, &bytes, &sizes, total, &count,
                                                  buffer.baseAddress)
             guard status == noErr || status == kAudioFileEndOfFileError else {
-                throw SplitError.unreadable("audio data")
+                throw SplitError.unreadable(name)
             }
             if count == 0 { return total }
             total += Int64(count)
@@ -192,7 +196,7 @@ final class AudioFile {
             let status = AudioFileReadPacketData(id, false, &bytes, &sizes, next, &count,
                                                  buffer.baseAddress)
             guard status == noErr || status == kAudioFileEndOfFileError, count > 0 else {
-                throw SplitError.unreadable("audio data")
+                throw SplitError.unreadable(name)
             }
             try body(UnsafeRawBufferPointer(rebasing: buffer[0 ..< Int(bytes)]),
                      Array(sizes[0 ..< Int(count)]))
