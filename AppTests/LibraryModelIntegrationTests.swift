@@ -862,6 +862,37 @@ private enum Harness {
     #expect(TagStore.readCover(url: a)?.data == Harness.png)
 }
 
+/// #91: a music release writes each track's own artist into Artist (a compilation's
+/// songs, "feat." credits) and the release artist into Album Artist; a track with no
+/// artist of its own takes the release artist.
+@MainActor
+@Test func applyingReleaseMatchWritesEachTracksOwnArtist() async throws {
+    let dir = try Harness.tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+    let a = try Harness.copy("sample.mp3", to: dir, named: "1.mp3")
+    let b = try Harness.copy("sample.mp3", to: dir, named: "2.mp3")
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles([a, b]); model.selection = [a, b]
+
+    let release = SourceRelease(
+        id: "r", title: "Hits", artist: "Various Artists", date: nil,
+        tracks: [
+            SourceTrack(position: 1, title: "One", artist: "Singer feat. Guest", discNumber: 1),
+            SourceTrack(position: 2, title: "Two", artist: nil, discNumber: 1),
+        ],
+        coverArtAvailable: false
+    )
+    let plan = ReleaseMatcher.plan(release: release, files: model.tracks)
+    try #require(plan.pairs.count == 2)
+    model.applyReleaseMatch(plan, release: release, fields: .init(), cover: nil)
+    await model.saveChanges()
+
+    for pair in plan.pairs {
+        let tags = try #require(TagStore.read(url: pair.fileURL)?.tags)
+        #expect(tags.first(TagKey.artist) == (pair.track.artist ?? "Various Artists"))
+        #expect(tags.first(TagKey.albumArtist) == "Various Artists")
+    }
+}
+
 /// Review (data-safety): a matched release with a blank artist (e.g. a partial
 /// MusicBrainz result) must NOT clear the file's existing ARTIST tag — an empty
 /// source value should leave that field untouched, even though the field toggle
