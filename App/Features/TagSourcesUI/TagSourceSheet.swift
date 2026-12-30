@@ -30,6 +30,10 @@ struct TagSourceSheet: View {
     /// In-flight lookups, cancelled on dismiss and when a new one replaces them.
     @State private var searchTask: Task<Void, Never>?
     @State private var releaseTask: Task<Void, Never>?
+    /// Fetches the cover when "Include cover art" is ticked and none is loaded (#97).
+    @State private var coverTask: Task<Void, Never>?
+    @State private var isFetchingCover = false
+    @State private var coverError: String?
     /// Looks up the first results' song lists after a search (`EditionCheck`).
     @State private var editionTask: Task<Void, Never>?
     /// Per result id: how its song list fits the files, and the release looked up
@@ -101,6 +105,11 @@ struct TagSourceSheet: View {
             if phase == .results, !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 results = [] // don't show the previous source's results under the new one
                 runSearch()
+            } else if isLoading {
+                // A search of the previous source is still running: stop it, so its
+                // results don't appear under the new source (#97).
+                cancelLookups()
+                isLoading = false
             }
         }
     }
@@ -170,6 +179,7 @@ struct TagSourceSheet: View {
     private func cancelLookups() {
         searchTask?.cancel()
         releaseTask?.cancel()
+        coverTask?.cancel()
         stopEditionCheck()
     }
 
@@ -180,6 +190,48 @@ struct TagSourceSheet: View {
 
     /// Green only when a result's song list is exactly the files: every file named and no
     /// other tracks, so a deluxe edition that also holds them stays grey.
+    /// A lookup stopped because a newer one replaced it, or the sheet closed (#97).
+    static func isCancellation(_ error: any Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    /// The cover must be fetched: the box is ticked, the release has one, and none is
+    /// loaded or loading. Ticking the box again after a pick with it off lands here (#97).
+    static func needsCoverFetch(
+        includeCover: Bool, cover: Data?, release: SourceRelease?, fetching: Bool
+    ) -> Bool {
+        includeCover && cover == nil && !fetching && release?.coverArtAvailable == true
+    }
+
+    /// Fetches the release's cover. A failure is shown under the box and unticks it, so
+    /// Apply never writes "no cover" while the box says one is included.
+    private func fetchCover(for release: SourceRelease) {
+        guard let source else { return }
+        coverTask?.cancel()
+        coverError = nil
+        isFetchingCover = true
+        coverTask = Task {
+            do {
+                let art = try await source.coverArt(releaseID: release.id)
+                guard !Task.isCancelled else { return }
+                isFetchingCover = false
+                if let art {
+                    cover = art
+                } else {
+                    coverError = String(localized: "This release has no cover art to download.")
+                    includeCover = false
+                }
+            } catch {
+                guard !Task.isCancelled, !Self.isCancellation(error) else { return }
+                isFetchingCover = false
+                coverError = String(
+                    localized: "Couldn't get the cover art: \(SourceErrorMessage.text(for: error, sourceName: source.displayName))"
+                )
+                includeCover = false
+            }
+        }
+    }
+
     static func matchColor(_ fit: EditionFit, fileCount: Int) -> Color {
         fit.isExact(fileCount: fileCount) ? .green : .secondary
     }
@@ -223,13 +275,14 @@ struct TagSourceSheet: View {
         searchTask = Task {
             do {
                 let found = try await source.search(text)
+                // A newer search replaced this one; it owns the spinner and the results.
+                guard !Task.isCancelled else { return }
                 isLoading = false
                 results = found
                 phase = .results
                 startEditionCheck()
-            } catch is CancellationError {
-                isLoading = false
             } catch {
+                guard !Task.isCancelled, !Self.isCancellation(error) else { return }
                 isLoading = false
                 errorText = SourceErrorMessage.text(
                     for: error,
@@ -335,14 +388,18 @@ struct TagSourceSheet: View {
                 let fetchedRelease = if let checked { checked } else {
                     try await source.release(result.id)
                 }
-                let art = (includeCover && fetchedRelease.coverArtAvailable)
-                    ? try? await source.coverArt(releaseID: fetchedRelease.id)
-                    : nil
-                // `try?` above swallows a cancellation during the cover fetch.
-                try Task.checkCancellation()
+                guard !Task.isCancelled else { return }
                 isLoading = false
                 release = fetchedRelease
-                cover = art
+                cover = nil
+                coverTask?.cancel()
+                isFetchingCover = false
+                coverError = nil
+                if Self.needsCoverFetch(includeCover: includeCover, cover: nil,
+                                        release: fetchedRelease, fetching: false)
+                {
+                    fetchCover(for: fetchedRelease)
+                }
                 let newPlan = ReleaseMatcher.plan(
                     release: fetchedRelease,
                     files: model.actionTargets
@@ -351,9 +408,8 @@ struct TagSourceSheet: View {
                 includedFiles = Set(newPlan.pairs
                     .filter { $0.fits != false && !$0.isAmbiguous }.map(\.fileURL))
                 phase = .preview
-            } catch is CancellationError {
-                isLoading = false
             } catch {
+                guard !Task.isCancelled, !Self.isCancellation(error) else { return }
                 isLoading = false
                 errorText = SourceErrorMessage.text(
                     for: error,
@@ -376,7 +432,27 @@ struct TagSourceSheet: View {
                 fieldToggles
 
                 if release.coverArtAvailable {
-                    Toggle("Include cover art", isOn: $includeCover)
+                    HStack(spacing: 8) {
+                        Toggle("Include cover art", isOn: $includeCover)
+                        if isFetchingCover {
+                            ProgressView().controlSize(.small)
+                                .accessibilityLabel("Getting cover art")
+                            Text("Getting cover art…").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: includeCover) { _, ticked in
+                        if ticked { coverError = nil }
+                        if Self.needsCoverFetch(includeCover: ticked, cover: cover,
+                                                release: release, fetching: isFetchingCover)
+                        {
+                            fetchCover(for: release)
+                        }
+                    }
+                    if let coverError {
+                        Label(coverError, systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                    }
                 }
 
                 if let message = modeMessage(plan) {
@@ -401,6 +477,7 @@ struct TagSourceSheet: View {
 
                 if LibraryModel.canSplit(release, plan: plan) {
                     Button("Split by chapters…") { phase = .split }
+                        .disabled(isFetchingCover) // the split writes the cover too
                 }
 
                 Divider()
@@ -503,7 +580,8 @@ struct TagSourceSheet: View {
                         dismiss()
                     }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!canApply(plan))
+                    // Wait for the cover, so Apply doesn't write tags without it.
+                    .disabled(!canApply(plan) || isFetchingCover)
                 }
             }
         } else {

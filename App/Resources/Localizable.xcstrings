@@ -516,6 +516,7 @@
     "Couldn't Duplicate Source" : {},
     "Couldn't Export Cover" : {},
     "Couldn't Export Saved Edit" : {},
+    "Couldn't get the cover art: %@" : {},
     "Couldn't import a cover for %lld files (the named file is missing or not a PNG/JPEG image)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -723,6 +724,8 @@
     "Get tags online" : {},
     "Get tags online (MusicBrainz, Audible, Discogs, custom sources)" : {},
     "Get Tags…" : {},
+    "Getting cover art" : {},
+    "Getting cover art…" : {},
     "Group %lld" : {},
     "Has errors" : {},
     "Header" : {
@@ -1247,6 +1250,7 @@
     "this file type can't store the field %@, so nothing was saved. Remove or rename that field, then save again." : {},
     "This file's title or name doesn't match the track" : {},
     "This order is right" : {},
+    "This release has no cover art to download." : {},
     "Title" : {},
     "To" : {
       "comment" : "Label of a menu choosing the tag field to copy into."

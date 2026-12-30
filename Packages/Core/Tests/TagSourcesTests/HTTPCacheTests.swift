@@ -31,3 +31,12 @@ import Testing
 @Test func removingTheDiskCacheFromAMissingFolderDoesNothing() {
     HTTPDiskCache.remove(in: URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)"))
 }
+
+/// #97: a request cancelled by a newer search reports a cancellation, not a network
+/// failure, so the sheet doesn't show "Couldn't reach …" over the new results.
+@Test func cancelledRequestIsACancellation() {
+    #expect(URLSessionHTTPClient.translated(URLError(.cancelled)) is CancellationError)
+    #expect(URLSessionHTTPClient.translated(URLError(.notConnectedToInternet)) as? SourceError
+        == .offline)
+    #expect((URLSessionHTTPClient.translated(URLError(.timedOut)) as? URLError)?.code == .timedOut)
+}

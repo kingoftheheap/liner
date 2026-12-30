@@ -129,8 +129,19 @@ public struct URLSessionHTTPClient: HTTPClient {
                 throw SourceError.decode
             }
             return (data, httpResponse)
-        } catch let error as URLError where error.code == .notConnectedToInternet {
-            throw SourceError.offline
+        } catch let error as URLError {
+            throw Self.translated(error)
+        }
+    }
+
+    /// What a `URLError` from the session is reported as: offline as `SourceError.offline`,
+    /// and a request cancelled with its task as `CancellationError`, so a newer search
+    /// doesn't show the old one as a network failure (#97).
+    static func translated(_ error: URLError) -> any Error {
+        switch error.code {
+        case .cancelled: CancellationError()
+        case .notConnectedToInternet: SourceError.offline
+        default: error
         }
     }
 }
