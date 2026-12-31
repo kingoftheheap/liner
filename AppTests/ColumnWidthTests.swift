@@ -41,8 +41,9 @@ import Testing
 @MainActor @Test func draggingAColumnEdgeSavesWidthsButOtherResizesDoNot() async throws {
     let (window, model, table) = try await liveLibrary()
     let header = try #require(table.headerView)
-    let suite = "liner.tests.columnWidths.\(UUID().uuidString)"
+    let suite = "liner.tests.columnWidths.draggingAColumnEdgeSavesWidthsButOtherResizesDoNot"
     let defaults = try #require(UserDefaults(suiteName: suite))
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     // Keep the tagging mode so the first-launch sheet doesn't appear over the window.
     defaults.set(model.taggingMode?.rawValue, forKey: "onboarding.taggingMode")
     let realDefaults = model.sourceDefaults
