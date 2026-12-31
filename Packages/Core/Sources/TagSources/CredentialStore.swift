@@ -40,7 +40,9 @@ public final class InMemoryCredentialStore: CredentialStore, @unchecked Sendable
 
 /// Reads each secret from the wrapped store once, then keeps it in memory for the rest of the
 /// launch (#103). On the Keychain every read of an ad-hoc signed build can show a password
-/// prompt, and one Get Tags can send many requests; this leaves one prompt per launch.
+/// prompt, and one Get Tags can send many requests; this leaves one read per launch. (For
+/// a build macOS doesn't know yet, that read shows two boxes when "Allow" is clicked: one
+/// for the item's access list, one for its partition list.)
 ///
 /// A read that finds nothing (Deny, or no item) isn't kept, so the next request asks again.
 /// Reads go one at a time, so requests made together share one prompt; `hasToken` doesn't
