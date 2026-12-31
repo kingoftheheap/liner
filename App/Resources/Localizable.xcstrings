@@ -679,6 +679,7 @@
       "comment" : "Accessibility value of a step in the step guide: the step is finished."
     },
     "Done" : {},
+    "Drag to move this field. Right-click for more." : {},
     "Drop a PNG or JPEG image." : {},
     "Dropped — no id resolved" : {},
     "Duplicate" : {},

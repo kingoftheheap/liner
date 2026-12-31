@@ -37,6 +37,11 @@ struct TagPanel: View {
                             )
                             .id(key)
                             .contextMenu {
+                                Button("Move Up") { model.moveTagPanelField(key, .up) }
+                                    .disabled(!model.canMoveTagPanelField(key, .up))
+                                Button("Move Down") { model.moveTagPanelField(key, .down) }
+                                    .disabled(!model.canMoveTagPanelField(key, .down))
+                                Divider()
                                 Button(model.customFieldKeys.contains(key)
                                     ? "Remove Field" : "Hide Field")
                                 {
@@ -62,7 +67,7 @@ struct TagPanel: View {
                                 .foregroundStyle(.secondary)
                         }
                         Menu("Show or Hide Fields") {
-                            ForEach(ColumnSpec.candidates.map(\.key) + model.customFieldKeys,
+                            ForEach(model.orderedTagPanelFields,
                                     id: \.self)
                             { key in
                                 Toggle(ColumnSpec.displayName(forKey: key), isOn: Binding(
@@ -131,6 +136,7 @@ private struct TagPanelRow: View {
     @Bindable var model: LibraryModel
     @State private var text = ""
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let state = model.fieldState(key)
@@ -138,10 +144,31 @@ private struct TagPanelRow: View {
         let isMixed = state == .mixed
 
         return HStack(spacing: 8) {
-            Text(label)
-                .frame(width: 96, alignment: .trailing)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            // Drag the grip or the name onto another field to move it there (#105); the value
+            // box keeps taking dropped text, since the drop below only accepts a Tag Panel
+            // field. The grip and the open-hand pointer show that the row can be dragged.
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                Text(label)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 110)
+            .contentShape(Rectangle())
+            .pointerStyle(.grabIdle)
+            .onDrag {
+                model.tagPanelDragStarted(key)
+                return NSItemProvider(
+                    item: Data(key.utf8) as NSData,
+                    typeIdentifier: UTType.linerTagPanelField.identifier
+                )
+            } preview: {
+                Text(label).padding(4)
+            }
+            .help("Drag to move this field. Right-click for more.")
+            .accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(isMixed ? "Multiple values" : ""))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
@@ -163,6 +190,10 @@ private struct TagPanelRow: View {
             }
             .foregroundStyle(.tertiary)
         }
+        .onDrop(
+            of: [.linerTagPanelField],
+            delegate: TagPanelFieldDropDelegate(key: key, model: model, animates: !reduceMotion)
+        )
         .onAppear {
             text = display
             takeFocusIfRequested()

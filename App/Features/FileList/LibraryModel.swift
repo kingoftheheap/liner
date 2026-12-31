@@ -254,6 +254,16 @@ final class LibraryModel {
         }
     }
 
+    /// The Tag Panel's field order once the user moves a field (#105); empty means the usual
+    /// order. Persisted.
+    private(set) var tagPanelFieldOrder: [String] = [] {
+        didSet {
+            if tagPanelFieldOrder != oldValue {
+                sourceDefaults.set(tagPanelFieldOrder, forKey: Self.fieldOrderKey)
+            }
+        }
+    }
+
     private let store = TagStore()
     /// Where originals are backed up before writes (injectable for tests).
     var backupStore = BackupStore()
@@ -272,6 +282,7 @@ final class LibraryModel {
     private static let columnsDefaultsKey = "fileList.columns.v1"
     private static let customFieldsKey = "tagPanel.customFields"
     private static let hiddenFieldsKey = "tagPanel.hiddenFields"
+    private static let fieldOrderKey = "tagPanel.fieldOrder"
 
     init() {
         columns = ColumnSpec.defaults
@@ -722,13 +733,76 @@ final class LibraryModel {
     /// and a column showing it stays until the user hides it.
     func removeCustomField(_ key: String) {
         customFieldKeys.removeAll { $0 == key }
+        // Added again later, it goes to the end like any new field.
+        tagPanelFieldOrder.removeAll { $0 == key }
     }
 
     /// The fields the Tag Panel shows (CST-02): the standard ones not hidden, then the
-    /// custom ones, in the order added.
+    /// custom ones, in the order added, unless the user moved them (#105).
     var tagPanelFieldKeys: [String] {
-        ColumnSpec.candidates.map(\.key).filter { !hiddenTagPanelFields.contains($0) }
-            + customFieldKeys
+        orderedTagPanelFields.filter { !hiddenTagPanelFields.contains($0) }
+    }
+
+    enum TagPanelMove { case up, down }
+
+    /// Every field the panel can show, standard and custom, in the user's order (#105):
+    /// those the saved order names, in that order, then the rest in their usual order.
+    /// Hidden fields keep their place, so a field shown again comes back where it was.
+    var orderedTagPanelFields: [String] {
+        let all = ColumnSpec.candidates.map(\.key) + customFieldKeys
+        return tagPanelFieldOrder.filter(all.contains)
+            + all.filter { !tagPanelFieldOrder.contains($0) }
+    }
+
+    /// The shown field that `key` would trade places with, if there is one.
+    private func tagPanelNeighbour(of key: String, _ direction: TagPanelMove) -> String? {
+        let shown = tagPanelFieldKeys
+        guard let index = shown.firstIndex(of: key) else { return nil }
+        let other = direction == .up ? index - 1 : index + 1
+        return shown.indices.contains(other) ? shown[other] : nil
+    }
+
+    /// The Tag Panel field being dragged, set when the drag starts (#105). Known before the
+    /// drag's data is read, so the rows can move while the pointer moves.
+    private(set) var draggedTagPanelField: String?
+
+    func tagPanelDragStarted(_ key: String) {
+        draggedTagPanelField = key
+    }
+
+    /// The pointer reached `key`'s row during a drag: the dragged field takes its place now.
+    /// A drag dropped outside the panel keeps the last order shown.
+    func tagPanelDragEntered(_ key: String) {
+        guard let dragged = draggedTagPanelField else { return }
+        moveTagPanelField(dragged, onto: key)
+    }
+
+    func tagPanelDragEnded() {
+        draggedTagPanelField = nil
+    }
+
+    func canMoveTagPanelField(_ key: String, _ direction: TagPanelMove) -> Bool {
+        tagPanelNeighbour(of: key, direction) != nil
+    }
+
+    /// Moves a Tag Panel field one place up or down among the shown fields, past any
+    /// hidden ones, and saves the order (#105).
+    func moveTagPanelField(_ key: String, _ direction: TagPanelMove) {
+        guard let neighbour = tagPanelNeighbour(of: key, direction) else { return }
+        moveTagPanelField(key, onto: neighbour)
+    }
+
+    /// Puts a shown field in another shown field's place, as dropping it there does: above
+    /// that field when moving up, below it when moving down. Saves the order (#105).
+    func moveTagPanelField(_ key: String, onto target: String) {
+        let shown = tagPanelFieldKeys
+        guard key != target, let from = shown.firstIndex(of: key),
+              let to = shown.firstIndex(of: target) else { return }
+        var order = orderedTagPanelFields
+        order.removeAll { $0 == key }
+        guard let at = order.firstIndex(of: target) else { return }
+        order.insert(key, at: to < from ? at : at + 1)
+        tagPanelFieldOrder = order
     }
 
     func isTagPanelFieldShown(_ key: String) -> Bool {
@@ -2224,6 +2298,7 @@ final class LibraryModel {
         )
         customFieldKeys = sourceDefaults.stringArray(forKey: Self.customFieldsKey) ?? []
         hiddenTagPanelFields = sourceDefaults.stringArray(forKey: Self.hiddenFieldsKey) ?? []
+        tagPanelFieldOrder = sourceDefaults.stringArray(forKey: Self.fieldOrderKey) ?? []
         lastRenamePattern = sourceDefaults.string(forKey: Self.lastRenamePatternKey)
         savedRenamePatterns = sourceDefaults.data(forKey: Self.savedRenamePatternsKey)
             .flatMap { try? JSONDecoder().decode([SavedRenamePattern].self, from: $0) } ?? []
