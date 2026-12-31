@@ -210,7 +210,7 @@ struct LinerApp: App {
             keyWindow: Self.keyWindowKind,
             fieldEditorActive: Self.fieldEditorIsActive,
             pendingFieldEdit: model.pendingFieldEdit != nil,
-            toolActionsBlocked: model.isBusy || model.isRunningSavedEdit
+            toolActionsBlocked: model.isBusy
         )
     }
 }
@@ -320,7 +320,7 @@ private struct SavedEditsMenuItems: View {
     var body: some View {
         if let example = model.exampleSavedEdit {
             Button(example.name) { run(example) }
-                .disabled(model.tracks.isEmpty)
+                .disabled(model.tracks.isEmpty || model.isRunningSavedEdit)
                 .help(model.tracks.isEmpty ? LibraryModel.noFolderReason : "")
         }
         if model.exampleSavedEdit != nil, !model.actionGroups.isEmpty {
@@ -329,7 +329,7 @@ private struct SavedEditsMenuItems: View {
         ForEach(model.actionGroups) { group in
             let name = LibraryModel.displayName(group.name)
             Button(name) { run(group) }
-                .disabled(model.tracks.isEmpty || group.actions.isEmpty)
+                .disabled(model.tracks.isEmpty || group.actions.isEmpty || model.isRunningSavedEdit)
                 .help(
                     model.tracks.isEmpty
                         ? LibraryModel.noFolderReason
@@ -551,7 +551,7 @@ struct ContentView: View {
             model.toolPanelIsKey = window is ToolPanelWindow
         }
         .confirmationDialog(
-            CountText.runOnAllQuestion(model.tracks.count),
+            CountText.runOnAllQuestion(model.actionTargets.count),
             isPresented: Binding(
                 get: { model.pendingWholeListRun != nil },
                 set: {
@@ -561,13 +561,13 @@ struct ContentView: View {
                 }
             ),
             titleVisibility: .visible, presenting: model.pendingWholeListRun
-        ) { group in
-            Button(CountText.runOnAllButton(model.tracks.count), role: .destructive) {
-                Task { await model.runActionGroup(group) }
+        ) { _ in
+            Button(CountText.runOnAllButton(model.actionTargets.count), role: .destructive) {
+                Task { await model.confirmWholeListRun() }
             }
             Button("Cancel", role: .cancel) {}
         } message: { group in
-            Text("No files are selected, so \"\(group.name)\" runs on the whole list.")
+            Text("No files are selected, so \"\(group.name)\" runs on every file shown.")
         }
         .confirmationDialog(
             "Remove the cover from \(CountText.files(model.selection.count))?",

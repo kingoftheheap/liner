@@ -33,11 +33,28 @@ public enum DiscogsResponse {
         } catch {
             throw SourceError.decode
         }
-        let keptTracks = detail.tracklist.filter { track in
+        func isTrack(_ track: TrackDTO) -> Bool {
             if let type = track.type_ {
                 return type == "track"
             }
             return !track.position.isEmpty
+        }
+        // An `index` entry is a work whose movements are its `sub_tracks` (common on
+        // classical releases); each movement is a track, titled "Work: Movement" (#99).
+        // A `track`'s own sub-tracks are parts of one recording, so it stays one track.
+        let keptTracks = detail.tracklist.flatMap { entry -> [TrackDTO] in
+            guard entry.type_ == "index" else {
+                return isTrack(entry) ? [entry] : []
+            }
+            return (entry.subTracks ?? []).filter(isTrack).map { sub in
+                let title = entry.title.isEmpty ? sub.title : "\(entry.title): \(sub.title)"
+                return TrackDTO(
+                    position: sub.position,
+                    title: title,
+                    type_: sub.type_,
+                    subTracks: nil
+                )
+            }
         }
         // Each disc's tracks are numbered from 1 within it ("2-3" is disc 2, track 3),
         // as MusicBrainz numbers them, so a disc's Track tags match (#92). Positions
@@ -134,6 +151,12 @@ private struct TrackDTO: Decodable {
     let position: String
     let title: String
     let type_: String?
+    let subTracks: [TrackDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case position, title, type_
+        case subTracks = "sub_tracks"
+    }
 }
 
 private struct ReleaseDTO: Decodable {

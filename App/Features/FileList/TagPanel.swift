@@ -87,7 +87,7 @@ struct TagPanel: View {
     private var addFieldCaption: String? {
         let typed = newFieldName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return addNote }
-        let key = typed.uppercased()
+        let key = TagKey.normalized(typed)
         let name = ColumnSpec.displayName(forKey: key)
         if model.tagPanelFieldKeys.contains(key) {
             return String(localized: "“\(name)” is already in this panel.")

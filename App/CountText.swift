@@ -15,6 +15,11 @@ enum CountText {
         String(localized: "all \(n) files")
     }
 
+    /// Scope with nothing selected and the filter on: "all 1 shown file" / "all 2 shown files".
+    static func allShownFiles(_ n: Int) -> String {
+        String(localized: "all \(n) shown files")
+    }
+
     /// Selection scope: "1 selected file" / "2 selected files".
     static func selectedFiles(_ n: Int) -> String {
         String(localized: "\(n) selected files")

@@ -42,9 +42,10 @@ final class LibraryModel {
     /// undo; `UndoRouting` sends it to the model when no field is active.
     var toolPanelIsKey: Bool = false
 
-    /// A sheet is open or a folder is loading, so commands that change the list wait.
+    /// A sheet is open, a folder is loading or a Saved Edit is running, so commands that
+    /// change the list wait.
     var isBusy: Bool {
-        activeSheet != nil || isLoading
+        activeSheet != nil || isLoading || isRunningSavedEdit
     }
 
     var canRunCommands: Bool {
@@ -104,13 +105,18 @@ final class LibraryModel {
         if activeSheet == .tagSource {
             return String(localized: "Close Get Tags first.")
         }
+        if activeSheet == .restoreBackup {
+            return String(localized: "Close Restore from Backup first.")
+        }
         if requiresFiles, tracks.isEmpty {
             return Self.noFolderReason
         }
         return nil
     }
 
-    func runSavedEditFromPanel(_ group: ActionGroup) async {
+    /// Runs a Saved Edit from any place (panel, menus, toolbar, the run-on-all question),
+    /// tracked so Quit, Save and the unsaved-changes prompt wait for its cover step (#99).
+    func runSavedEdit(_ group: ActionGroup) async {
         // A second Run while one is in progress is ignored, so the edit isn't applied twice.
         guard !isRunningSavedEdit else { return }
         isRunningSavedEdit = true
@@ -122,7 +128,7 @@ final class LibraryModel {
         savedEditRun = nil
     }
 
-    /// The Saved Edits panel run in progress, if any (see `runSavedEditFromPanel`).
+    /// The Saved Edit run in progress, if any (see `runSavedEdit`).
     private var savedEditRun: Task<Void, Never>?
 
     // MARK: Flash messages
@@ -168,7 +174,14 @@ final class LibraryModel {
             pendingWholeListRun = group
             return
         }
-        await runActionGroup(group)
+        await runSavedEdit(group)
+    }
+
+    /// The run-on-all question's Run.
+    func confirmWholeListRun() async {
+        guard let group = pendingWholeListRun else { return }
+        pendingWholeListRun = nil
+        await runSavedEdit(group)
     }
 
     var undoMenuEnabled: Bool {
@@ -688,7 +701,7 @@ final class LibraryModel {
     /// nothing, and the outcome says so (#47).
     @discardableResult
     func addCustomField(_ key: String) -> AddFieldOutcome {
-        let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let normalized = TagKey.normalized(key.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !normalized.isEmpty else { return .empty }
         if tagPanelFieldKeys.contains(normalized) {
             return .alreadyShown(normalized)
@@ -831,6 +844,11 @@ final class LibraryModel {
     var visibleTracks: [LoadedTrack] {
         filterText.isEmpty ? tracks : tracks
             .filter { matchesFilter($0) || selection.contains($0.url) }
+    }
+
+    /// The filter has text that hides files (spaces alone hide none).
+    var filterIsActive: Bool {
+        !filterText.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private func matchesFilter(_ track: LoadedTrack) -> Bool {
@@ -1017,6 +1035,8 @@ final class LibraryModel {
     /// it, so no file is written twice.
     @discardableResult
     func saveChanges() async -> Bool {
+        // A Saved Edit's cover step lands after its tag edits; wait so both are saved (#99).
+        await savedEditRun?.value
         while let running = saveInFlight {
             _ = await running.value
         }
@@ -1116,15 +1136,19 @@ final class LibraryModel {
     /// Phrase for how many files an action targets, making the whole-library fallback
     /// explicit when nothing is selected (#17): "all N files" vs "N selected files".
     func targetScopeLabel(_ count: Int) -> String {
-        selection.isEmpty ? CountText.allFiles(count) : CountText.selectedFiles(count)
+        if !selection.isEmpty {
+            return CountText.selectedFiles(count)
+        }
+        return filterIsActive ? CountText.allShownFiles(count) : CountText.allFiles(count)
     }
 
     // MARK: Quick actions (IMP / CPY / QA)
 
     /// Files quick actions, numbering, rename and Get Tags apply to: the selection, or
-    /// everything if none selected.
+    /// every file the filter shows if none is selected, since an edit never reaches a
+    /// file the filter hides (#99).
     var actionTargets: [LoadedTrack] {
-        selection.isEmpty ? tracks : tracks.filter { selection.contains($0.url) }
+        selection.isEmpty ? visibleTracks : tracks.filter { selection.contains($0.url) }
     }
 
     /// Applies a batch of field edits as a single undoable action (#14). Multi-valued

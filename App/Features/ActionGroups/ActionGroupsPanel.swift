@@ -263,15 +263,15 @@ struct ActionGroupsPanel: View {
         }
         .padding(12)
         .confirmationDialog(
-            CountText.runOnAllQuestion(model.tracks.count),
+            CountText.runOnAllQuestion(model.actionTargets.count),
             isPresented: $confirmingWholeLibrary, titleVisibility: .visible
         ) {
-            Button(CountText.runOnAllButton(model.tracks.count), role: .destructive) {
+            Button(CountText.runOnAllButton(model.actionTargets.count), role: .destructive) {
                 runSelected()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("No files are selected, so this runs on the whole list.")
+            Text("No files are selected, so this runs on every file shown.")
         }
     }
 
@@ -358,7 +358,7 @@ struct ActionGroupsPanel: View {
 
     private func runSelected() {
         guard let group = selectedGroup else { return }
-        Task { await model.runSavedEditFromPanel(group) }
+        Task { await model.runSavedEdit(group) }
     }
 
     private func append(_ group: Binding<ActionGroup>, _ action: Action) {

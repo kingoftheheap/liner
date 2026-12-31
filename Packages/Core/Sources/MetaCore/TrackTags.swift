@@ -13,12 +13,27 @@ public enum TagKey {
     public static let genre = "GENRE"
     public static let composer = "COMPOSER"
     public static let comment = "COMMENT"
+
+    /// A field name as TagLib keys it: composed (NFC), with only a–z upper-cased, as
+    /// TagLib's `String::upper` does. Swift's `uppercased()` also changes "ä", so a TXXX
+    /// "Erzähler" (TagLib: "ERZäHLER") was looked up as "ERZÄHLER" and missed (#99).
+    public static func normalized(_ key: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in key.precomposedStringWithCanonicalMapping.unicodeScalars {
+            if ("a" ... "z").contains(scalar), let upper = Unicode.Scalar(scalar.value - 0x20) {
+                scalars.append(upper)
+            } else {
+                scalars.append(scalar)
+            }
+        }
+        return String(scalars)
+    }
 }
 
 /// An immutable, `Sendable` snapshot of one file's tags. Produced by the tag engine
 /// off the main thread and handed to the UI; the UI never touches a live tag handle.
 public struct TrackTags: Sendable, Equatable {
-    /// Uppercase property key → values (multi-valued fields keep all values).
+    /// Property key (`TagKey.normalized`) → values (multi-valued fields keep all values).
     public var fields: [String: [String]]
 
     public init(fields: [String: [String]] = [:]) {
@@ -27,17 +42,17 @@ public struct TrackTags: Sendable, Equatable {
 
     /// First value for `key` (case-insensitive), or nil if absent.
     public func first(_ key: String) -> String? {
-        fields[key.uppercased()]?.first
+        fields[TagKey.normalized(key)]?.first
     }
 
     /// All values for `key` (case-insensitive).
     public func all(_ key: String) -> [String] {
-        fields[key.uppercased()] ?? []
+        fields[TagKey.normalized(key)] ?? []
     }
 
     /// Sets `key` to `values`; an empty array removes the field entirely (EDIT-06).
     public mutating func setValues(_ values: [String], forKey key: String) {
-        let k = key.uppercased()
+        let k = TagKey.normalized(key)
         if values.isEmpty {
             fields[k] = nil
         } else {

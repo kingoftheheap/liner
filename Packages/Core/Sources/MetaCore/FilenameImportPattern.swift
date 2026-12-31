@@ -50,7 +50,7 @@ public struct FilenameImportPattern: Sendable, Equatable {
                let close = pattern[pattern.index(after: index)...].firstIndex(of: "%")
             {
                 let token = pattern[pattern.index(after: index) ..< close].lowercased()
-                keys.append(keyMap[token] ?? token.uppercased())
+                keys.append(keyMap[token] ?? TagKey.normalized(token))
                 fragments.append("(.+?)")
                 tokenFragmentIndices.append(fragments.count - 1)
                 index = pattern.index(after: close)

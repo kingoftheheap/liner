@@ -34,7 +34,7 @@ struct ColumnSpec: Identifiable, Equatable, Codable {
 
     /// True for a tag column that holds numbers (Track, Disc, Year, ...).
     var isNumeric: Bool {
-        kind == .tag && Self.numericKeys.contains(id.uppercased())
+        kind == .tag && Self.numericKeys.contains(TagKey.normalized(id))
     }
 
     static let fileName = ColumnSpec(id: "fileName", title: "File", kind: .fileName, width: 260)
@@ -92,7 +92,7 @@ struct ColumnSpec: Identifiable, Equatable, Codable {
 
     /// The user-visible name of a built-in tag field, or nil for any other key.
     static func label(forKey key: String) -> String? {
-        switch key.uppercased() {
+        switch TagKey.normalized(key) {
         case TagKey.title: String(localized: "Title")
         case TagKey.artist: String(localized: "Artist")
         case TagKey.album: String(localized: "Album")

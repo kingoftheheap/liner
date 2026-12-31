@@ -1,4 +1,5 @@
 import Foundation
+import MetaCore
 import TagKitC
 
 /// Swift-safe handle to one audio file's tags, wrapping the TagKitC C facade.
@@ -55,7 +56,7 @@ public final class TagFile {
                 tk_set_property(handle, k, ptr, count)
             }
         }
-        if !stored { rejectedKeys.append(key.uppercased()) }
+        if !stored { rejectedKeys.append(TagKey.normalized(key)) }
     }
 
     /// Every property key present on the file.

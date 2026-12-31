@@ -538,3 +538,15 @@ private actor ScriptedHTTP: HTTPClient {
         return (data, response)
     }
 }
+
+/// #99: a secret sent in the query keeps a `+` in it and in the search text as `%2B`;
+/// written as a bare `+`, a server reads it as a space.
+@Test func querySecretKeepsPlusSigns() throws {
+    let url = try #require(URL(string: CustomTagSource.substitute(
+        "https://api.example.com/search?q={query}", placeholder: "query", value: "a+b"
+    )))
+    let auth = AuthSpec(placement: .query, name: "api_key", format: "{secret}", required: true)
+    let (sent, header) = try CustomTagSource.applyAuth(auth, to: url, secret: { "k+y" })
+    #expect(header == nil)
+    #expect(sent.absoluteString == "https://api.example.com/search?q=a%2Bb&api_key=k%2By")
+}

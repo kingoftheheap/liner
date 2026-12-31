@@ -236,3 +236,13 @@ private func url(_ name: String) -> URL {
     #expect(state
         .fieldState("ARTIST", targets: [url("a.mp3"), url("c.mp3")]) == .uniform("Alice\\\\Bob"))
 }
+
+/// #99: TagLib upper-cases only a–z in a field name, so a TXXX "Erzähler" reads as
+/// "ERZäHLER". Looking it up or setting it by any spelling must use that same key.
+@Test func nonASCIIFieldNamesMatchTagLibsKey() {
+    var tags = TrackTags(fields: ["ERZäHLER": ["One"]])
+    #expect(tags.first("Erzähler") == "One")
+    tags.setValues(["Two"], forKey: "Erzähler")
+    #expect(tags.fields == ["ERZäHLER": ["Two"]])
+    #expect(TagKey.normalized("erzähler ñ") == "ERZäHLER ñ")
+}
