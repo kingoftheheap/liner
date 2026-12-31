@@ -762,6 +762,25 @@ final class LibraryModel {
         return shown.indices.contains(other) ? shown[other] : nil
     }
 
+    /// The Tag Panel field being dragged, set when the drag starts (#105). Known before the
+    /// drag's data is read, so the rows can move while the pointer moves.
+    private(set) var draggedTagPanelField: String?
+
+    func tagPanelDragStarted(_ key: String) {
+        draggedTagPanelField = key
+    }
+
+    /// The pointer reached `key`'s row during a drag: the dragged field takes its place now.
+    /// A drag dropped outside the panel keeps the last order shown.
+    func tagPanelDragEntered(_ key: String) {
+        guard let dragged = draggedTagPanelField else { return }
+        moveTagPanelField(dragged, onto: key)
+    }
+
+    func tagPanelDragEnded() {
+        draggedTagPanelField = nil
+    }
+
     func canMoveTagPanelField(_ key: String, _ direction: TagPanelMove) -> Bool {
         tagPanelNeighbour(of: key, direction) != nil
     }

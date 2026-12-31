@@ -136,8 +136,7 @@ private struct TagPanelRow: View {
     @Bindable var model: LibraryModel
     @State private var text = ""
     @FocusState private var focused: Bool
-    /// A field being dragged is over this row (#105).
-    @State private var isDropTarget = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let state = model.fieldState(key)
@@ -159,7 +158,13 @@ private struct TagPanelRow: View {
             .frame(width: 110)
             .contentShape(Rectangle())
             .pointerStyle(.grabIdle)
-            .draggable(TagPanelFieldDrag(key: key)) {
+            .onDrag {
+                model.tagPanelDragStarted(key)
+                return NSItemProvider(
+                    item: Data(key.utf8) as NSData,
+                    typeIdentifier: UTType.linerTagPanelField.identifier
+                )
+            } preview: {
                 Text(label).padding(4)
             }
             .help("Drag to move this field. Right-click for more.")
@@ -185,15 +190,10 @@ private struct TagPanelRow: View {
             }
             .foregroundStyle(.tertiary)
         }
-        .background(
-            isDropTarget ? Color.accentColor.opacity(0.2) : .clear,
-            in: RoundedRectangle(cornerRadius: 4)
+        .onDrop(
+            of: [.linerTagPanelField],
+            delegate: TagPanelFieldDropDelegate(key: key, model: model, animates: !reduceMotion)
         )
-        .dropDestination(for: TagPanelFieldDrag.self) { items, _ in
-            guard let dragged = items.first?.key, dragged != key else { return false }
-            model.moveTagPanelField(dragged, onto: key)
-            return true
-        } isTargeted: { isDropTarget = $0 }
         .onAppear {
             text = display
             takeFocusIfRequested()

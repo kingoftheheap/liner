@@ -109,3 +109,25 @@ import Testing
     model.moveTagPanelField(TagKey.genre, onto: "NOT-IN-PANEL")
     #expect(model.tagPanelFieldKeys == before)
 }
+
+/// Live reordering: while a field is dragged, each field the pointer reaches makes room at
+/// once, so the rows move with the drag instead of after the drop.
+@MainActor @Test func aDraggedFieldMovesAsThePointerReachesEachField() throws {
+    let (model, defaults) = try fieldOrderModel()
+    defer { defaults.removePersistentDomain(forName: "liner.tests.fieldorder") }
+
+    model.tagPanelDragStarted(TagKey.genre)
+    model.tagPanelDragEntered(TagKey.disc)
+    let disc = try #require(position(TagKey.disc, in: model))
+    #expect(position(TagKey.genre, in: model) == disc - 1)
+    model.tagPanelDragEntered(TagKey.track)
+    let track = try #require(position(TagKey.track, in: model))
+    #expect(position(TagKey.genre, in: model) == track - 1)
+
+    // The pointer over the dragged field itself, or no drag going on, changes nothing.
+    let before = model.tagPanelFieldKeys
+    model.tagPanelDragEntered(TagKey.genre)
+    model.tagPanelDragEnded()
+    model.tagPanelDragEntered(TagKey.title)
+    #expect(model.tagPanelFieldKeys == before)
+}
