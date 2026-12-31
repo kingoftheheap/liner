@@ -177,7 +177,8 @@ public enum ChapterSplitter {
             throw SplitError.checkFailed("split plan")
         }
 
-        let staging = parent.appendingPathComponent(".liner-split-\(UUID().uuidString)")
+        removeLeftoverStaging(in: parent)
+        let staging = parent.appendingPathComponent("\(stagingPrefix)\(UUID().uuidString)")
         try fm.createDirectory(at: staging, withIntermediateDirectories: false)
         var finished = false
         defer { if !finished { try? fm.removeItem(at: staging) } }
@@ -202,6 +203,24 @@ public enum ChapterSplitter {
         try fm.moveItem(at: staging, to: final)
         finished = true
         return plan.parts.map { final.appendingPathComponent($0.fileName) }
+    }
+
+    private static let stagingPrefix = ".liner-split-"
+
+    /// Removes staging folders that a crash or force quit left in `parent` (#98). Only those
+    /// untouched for an hour: a split writes a file every few seconds, so one that is still
+    /// running elsewhere is never removed.
+    static func removeLeftoverStaging(in parent: URL, now: Date = Date()) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: parent.path) else { return }
+        for name in names where name.hasPrefix(stagingPrefix)
+            && UUID(uuidString: String(name.dropFirst(stagingPrefix.count))) != nil
+        {
+            let url = parent.appendingPathComponent(name)
+            guard let modified = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate]
+                as? Date, now.timeIntervalSince(modified) > 3600 else { continue }
+            try? fm.removeItem(at: url)
+        }
     }
 
     /// `folder`, or "folder 2", "folder 3"… when it exists.

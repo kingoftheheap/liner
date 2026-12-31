@@ -68,7 +68,8 @@ struct TagSourceSheet: View {
             case .split:
                 if let release, let plan {
                     SplitChaptersView(
-                        model: model, release: release, files: plan.orderedFiles, fields: fields,
+                        model: model, release: release, files: model.splitOrder(plan.orderedFiles),
+                        fields: fields,
                         cover: includeCover ? cover : nil,
                         back: { phase = .preview }, close: { dismiss() }
                     )

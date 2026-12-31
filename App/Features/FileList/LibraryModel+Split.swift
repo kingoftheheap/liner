@@ -17,15 +17,28 @@ extension LibraryModel {
         return !oneToOne
     }
 
+    /// The order the split screen joins `files` in: theirs when tags or names give one, else
+    /// by name, as the screen says. A length match puts unmatched files last, which is no
+    /// order at all (#98).
+    func splitOrder(_ files: [URL]) -> [URL] {
+        fileOrderIsKnown(files) ? files : files.sorted(by: AudioLibraryScanner.finderOrder)
+    }
+
+    /// The files sorted by the numbers their names end in, when those count 1 by 1, so the
+    /// names give the book's order. Unique numbers that don't count ("x4821") give none (#98).
+    private static func namesOrder(_ files: [URL]) -> [URL]? {
+        guard let numbers = FilenameHints.uniqueTrailingNumbers(files) else { return nil }
+        let sorted = files.sorted { (numbers[$0] ?? 0) < (numbers[$1] ?? 0) }
+        return FilenameHints.namesCountUp(sorted) ? sorted : nil
+    }
+
     func planSplit(_ release: SourceRelease, files: [URL],
                    progress: @escaping @Sendable (Double) -> Void) async throws -> SplitPlan
     {
         guard !canSave else { throw SplitRefusal.unsavedEdits }
         // The joined order comes from Track tags first; a wrong one still has the right
         // total length, so it is checked against the file names.
-        if let numbers = FilenameHints.uniqueTrailingNumbers(files),
-           files.sorted(by: { (numbers[$0] ?? 0) < (numbers[$1] ?? 0) }) != files
-        {
+        if let byName = Self.namesOrder(files), byName != files {
             throw SplitRefusal.orderUnclear
         }
         let (chapters, introMs, outroMs) = Self.splitChapters(release)
@@ -44,7 +57,7 @@ extension LibraryModel {
         guard !canSave else { throw SplitRefusal.unsavedEdits }
         guard (2 ... SplitOrder.maxFiles).contains(files.count),
               !fileOrderIsKnown(files),
-              FilenameHints.uniqueTrailingNumbers(files) == nil else { return nil }
+              Self.namesOrder(files) == nil else { return nil }
         let (chapters, introMs, outroMs) = Self.splitChapters(release)
         return try await splitWork {
             try SplitOrder.suggest(files: files, chapters: chapters, introMs: introMs,
@@ -118,13 +131,17 @@ extension LibraryModel {
         }
     }
 
-    /// The old file's tags without those that describe that file rather than the book.
-    private nonisolated static func tagsKept(_ tags: TrackTags) -> TrackTags {
+    /// The old file's tags without those that describe that file or its recording rather
+    /// than the book (#98).
+    nonisolated static func tagsKept(_ tags: TrackTags) -> TrackTags {
         let old: Set = [TagKey.title, TagKey.track, TagKey.disc, "TRACKTOTAL", "TOTALTRACKS",
-                        "DISCTOTAL", "TOTALDISCS", "LENGTH"]
+                        "DISCTOTAL", "TOTALDISCS", "LENGTH", "TITLESORT", "SUBTITLE",
+                        "DISCSUBTITLE", "ISRC", "MUSICBRAINZ_TRACKID",
+                        "MUSICBRAINZ_RELEASETRACKID", "ACOUSTID_ID", "ACOUSTID_FINGERPRINT"]
         return TrackTags(fields: tags.fields.filter { key, _ in
             !old.contains(key) && !key.contains("ITUNSMPB") && !key.contains("ITUNNORM")
                 && !key.contains("MEDIAMARKERS") && !key.hasPrefix("REPLAYGAIN_TRACK")
+                && !key.hasPrefix("LYRICS")
         })
     }
 

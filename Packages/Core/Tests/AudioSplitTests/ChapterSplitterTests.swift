@@ -222,3 +222,46 @@ private func silentMP3(frames: Int) -> Data {
         #expect(left.isEmpty)
     }
 }
+
+/// A crash or force quit can leave a hidden staging folder; the next split there removes it
+/// once it is old enough that no split can still be writing it (#98).
+@Test func aStagingFolderLeftByACrashIsRemoved() throws {
+    try inTempFolder { folder in
+        let fm = FileManager.default
+        func staging(age: TimeInterval) throws -> URL {
+            let url = folder.appendingPathComponent(".liner-split-\(UUID().uuidString)")
+            try fm.createDirectory(at: url, withIntermediateDirectories: false)
+            try Data([1]).write(to: url.appendingPathComponent("01 Part.mp3"))
+            try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-age)],
+                                 ofItemAtPath: url.path)
+            return url
+        }
+        let old = try staging(age: 2 * 3600)
+        let recent = try staging(age: 60)
+        let other = folder.appendingPathComponent(".liner-split-mine")
+        try fm.createDirectory(at: other, withIntermediateDirectories: false)
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-7200)],
+                             ofItemAtPath: other.path)
+        let plan = try ChapterSplitter.plan(files: Book.files("mono"), chapters: Book.chapters)
+        _ = try ChapterSplitter.write(plan, to: folder.appendingPathComponent("Out"))
+        #expect(!fm.fileExists(atPath: old.path))
+        #expect(fm.fileExists(atPath: recent.path))
+        #expect(fm.fileExists(atPath: other.path))
+    }
+}
+
+/// A packet that can't be read names its file, not "audio data" (#98).
+@Test func aReadErrorNamesTheFile() throws {
+    try inTempFolder { folder in
+        let copy = folder.appendingPathComponent("Part 9.mp3")
+        try FileManager.default.copyItem(at: Book.files("mono")[1], to: copy)
+        let source = try SplitSource(url: copy)
+        let file = try AudioFile(reading: copy)
+        let handle = try FileHandle(forWritingTo: copy)
+        try handle.truncate(atOffset: 2000)
+        try handle.close()
+        #expect(throws: SplitError.unreadable("Part 9.mp3")) {
+            try file.read(source.packets) { _, _ in }
+        }
+    }
+}

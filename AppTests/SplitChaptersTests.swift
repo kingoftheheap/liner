@@ -200,6 +200,55 @@ import Testing
         #expect(suggested == nil)
     }
 
+    /// Unique numbers that don't count ("x4821") give no order, so they neither refuse the
+    /// split nor stop the suggestion (#98).
+    @Test func namesEndingInNumbersThatDontCountCanBeSplit() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let inOrder = try await scramble(s, names: ["x4821", "x1937", "x7302", "x5550"])
+        let files = ReleaseMatcher.plan(release: s.release, files: s.model.actionTargets)
+            .orderedFiles
+        #expect(!s.model.fileOrderIsKnown(files))
+        let suggested = try await s.model.suggestSplitOrder(s.release, files: files) { _ in }
+        #expect(suggested?.files.map(\.lastPathComponent) == inOrder.map(\.lastPathComponent))
+        let plan = try await s.model.planSplit(s.release, files: inOrder.reversed()) { _ in }
+        #expect(plan.parts.count == 4)
+    }
+
+    /// With no order from tags or names, the split screen lists the files by name, as it says,
+    /// not in the order the length match left them (#98).
+    @Test func anUnknownOrderIsSortedByName() async throws {
+        let s = try await setUp("mono")
+        defer { try? FileManager.default.removeItem(at: s.dir) }
+        let renamed = try await scramble(s, names: ["b10", "b2x", "a", "b9"])
+        #expect(s.model.splitOrder(renamed).map(\.lastPathComponent)
+            == ["a.mp3", "b2x.mp3", "b9.mp3", "b10.mp3"])
+        // Track tags give the order, so it is kept.
+        for (index, url) in renamed.enumerated() {
+            try TagWriter.update(path: url.path, backup: nil) { file in
+                file.setValues(["\(index + 1)"], forKey: TagKey.track)
+            }
+        }
+        await s.model.openFolder(renamed[0].deletingLastPathComponent())
+        let loaded = try renamed.map { file in
+            try #require(s.model.tracks.first { $0.fileName == file.lastPathComponent }).url
+        }
+        #expect(s.model.splitOrder(loaded) == loaded)
+    }
+
+    /// Tags that describe the original recording, not the book, aren't copied onto every new
+    /// file (#98).
+    @Test func perRecordingTagsAreNotCopied() {
+        var tags = TrackTags()
+        for key in ["ALBUM", "GENRE", "TITLESORT", "SUBTITLE", "DISCSUBTITLE", "LYRICS",
+                    "LYRICS:ENG", "ISRC", "MUSICBRAINZ_TRACKID", "MUSICBRAINZ_RELEASETRACKID",
+                    "ACOUSTID_ID", "ACOUSTID_FINGERPRINT"]
+        {
+            tags.setValues(["v"], forKey: key)
+        }
+        #expect(Set(LibraryModel.tagsKept(tags).fields.keys) == ["ALBUM", "GENRE"])
+    }
+
     @Test func moreThanEightFilesGetNoSuggestion() async throws {
         let s = try await setUp("mono")
         defer { try? FileManager.default.removeItem(at: s.dir) }

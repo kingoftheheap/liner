@@ -94,7 +94,7 @@ public enum AudioLibraryScanner {
     /// `localizedStandardCompare`, so numbers sort by value (Chapter 2 before
     /// Chapter 10) and case doesn't split the list. Names Finder counts as equal
     /// fall back to byte order, so the order is always the same.
-    private static func finderOrder(_ a: URL, _ b: URL) -> Bool {
+    public static func finderOrder(_ a: URL, _ b: URL) -> Bool {
         for (left, right) in zip(a.pathComponents, b.pathComponents) where left != right {
             switch left.localizedStandardCompare(right) {
             case .orderedAscending: return true
