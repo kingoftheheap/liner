@@ -138,3 +138,9 @@ private func definitionRequiringSecret(id: String) throws -> SourceDefinition {
     #expect(model.discogsTokenIsSet)
     #expect(spy.tokenReadCount == 0)
 }
+
+/// #103: the app reads each Keychain secret once per launch, through the caching store.
+@MainActor
+@Test func theModelsKeychainStoreIsReadOncePerLaunch() {
+    #expect(LibraryModel().credentialStore is CachingCredentialStore)
+}
