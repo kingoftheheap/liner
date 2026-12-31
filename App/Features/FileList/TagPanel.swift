@@ -37,6 +37,11 @@ struct TagPanel: View {
                             )
                             .id(key)
                             .contextMenu {
+                                Button("Move Up") { model.moveTagPanelField(key, .up) }
+                                    .disabled(!model.canMoveTagPanelField(key, .up))
+                                Button("Move Down") { model.moveTagPanelField(key, .down) }
+                                    .disabled(!model.canMoveTagPanelField(key, .down))
+                                Divider()
                                 Button(model.customFieldKeys.contains(key)
                                     ? "Remove Field" : "Hide Field")
                                 {
@@ -62,7 +67,7 @@ struct TagPanel: View {
                                 .foregroundStyle(.secondary)
                         }
                         Menu("Show or Hide Fields") {
-                            ForEach(ColumnSpec.candidates.map(\.key) + model.customFieldKeys,
+                            ForEach(model.orderedTagPanelFields,
                                     id: \.self)
                             { key in
                                 Toggle(ColumnSpec.displayName(forKey: key), isOn: Binding(
