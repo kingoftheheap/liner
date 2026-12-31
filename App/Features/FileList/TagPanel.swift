@@ -152,7 +152,11 @@ private struct TagPanelRow: View {
                         model.notePendingFieldEdit(key, value: new)
                     }
                 }
-            IconButton("Clear \(label)", systemImage: "xmark.circle.fill") {
+            IconButton(
+                "Clear \(label)",
+                systemImage: "xmark.circle.fill",
+                tip: TagPanelText.clearHelp(label)
+            ) {
                 model.discardPendingFieldEdit(for: key)
                 model.clearField(key)
                 text = ""

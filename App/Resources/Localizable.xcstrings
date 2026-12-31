@@ -687,6 +687,7 @@
     "Edit" : {},
     "Edit tags" : {},
     "Edits the field(s) shown. Review in the list, then Save." : {},
+    "Empty %@ in the selected files. Save then removes it from them. To take the field off this panel, right-click it." : {},
     "Every field and the cover art are removed. Nothing is written until you save. ⌘Z brings back the fields but not the cover." : {},
     "Examples" : {},
     "Export Saved Edit…" : {},
