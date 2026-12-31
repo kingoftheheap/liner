@@ -434,29 +434,25 @@ struct ContentView: View {
                 if model.isLoading {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading")
                 }
-                // At the bottom, like Mp3tag's filter bar; Edit ▸ Filter Files… (⌘F) focuses it.
-                TextField("Filter", text: $model.filterText, prompt: Text("Filter files"))
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
-                    .frame(width: 180)
-                    .focused($filterFocused)
-                    .onExitCommand { model.filterText = "" }
-                    .help("Show only files whose name or tags contain this text (Esc clears)")
-                    .disabled(model.tracks.isEmpty)
-                    .onChange(of: model.filterFocusRequest) { filterFocused = true }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
         }
-        // 770 for the file list, 860 for the window (below, outside the inspector): macOS 15
+        // 770 for the file list, 890 for the window (below, outside the inspector): macOS 15
         // gives the Tag Panel's toolbar section only the room beyond the file list's minimum,
-        // so the closed panel's button needs that 90 pt gap (#77). With the panel open the
+        // so the closed panel's button and the filter's search button need that gap (#77,
+        // #117). With the panel open the
         // file-list items fit in 770 (TagPanelToolbarTests); a build with Xcode 26.6, which CI
         // uses, needs 10 pt more than an Xcode 27 build, and 750 left Settings in the overflow.
         .frame(minWidth: 770, minHeight: 480)
         // The menu bar already says Liner; without the title the buttons start next to the
         // window controls and have room for longer labels (#72).
         .toolbar(removing: .title)
+        // In the toolbar, where Finder and Mail put theirs: at the bottom a user didn't know
+        // it was there (#117). Edit ▸ Filter Files… (⌘F) focuses it; Escape clears it.
+        .searchable(text: $model.filterText, placement: .toolbar, prompt: Text("Filter files"))
+        .searchFocused($filterFocused)
+        .onChange(of: model.filterFocusRequest) { filterFocused = true }
         .background(LibraryWindowMarker(model: model))
         // On the content, before the inspector: macOS 15 otherwise puts these items in
         // the Tag Panel's toolbar section (#64).
@@ -523,9 +519,10 @@ struct ContentView: View {
                     tagPanelToggle
                 }
         }
-        // Every toolbar item fits at 860 with the Tag Panel closed (830 measured). Only while
-        // closed: this frame would otherwise also cap the minimum with the panel open.
-        .frame(minWidth: model.showsTagPanel ? nil : 860)
+        // Every toolbar item fits at 890 with the Tag Panel closed (880 measured with the
+        // filter's search button, #117). Only while closed: this frame would otherwise also
+        // cap the minimum with the panel open.
+        .frame(minWidth: model.showsTagPanel ? nil : 890)
         .dropDestination(for: URL.self) { urls, _ in
             // A drop that would be ignored (no supported audio files, busy, a prompt is up,
             // or Quit is waiting) is refused, so Finder shows it was not accepted, and the
