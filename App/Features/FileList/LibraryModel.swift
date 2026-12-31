@@ -1947,8 +1947,12 @@ final class LibraryModel {
     /// Secrets are read (`token(for:)`) only inside a source's token closure, when a request
     /// runs: on the Keychain a read can show a password prompt, and Liner's ad-hoc signature
     /// makes macOS forget "Always Allow" on every rebuild (#48). UI and availability use
-    /// `hasToken(for:)`, which reads attributes only.
-    var credentialStore: CredentialStore = KeychainCredentialStore() {
+    /// `hasToken(for:)`, which reads attributes only. The Keychain is read through
+    /// `CachingCredentialStore`, so each secret is read once per launch and every later
+    /// request reuses it (#103).
+    var credentialStore: CredentialStore =
+        CachingCredentialStore(wrapping: KeychainCredentialStore())
+    {
         didSet { refreshCredentialStatus() }
     }
 
@@ -1980,7 +1984,8 @@ final class LibraryModel {
 
     /// The sources offered in the Tag Sources sheet. MusicBrainz and Audible always; Discogs only
     /// when a token is stored (checked with `hasToken`, so no secret is read; the token itself
-    /// is read live per request so a token change takes effect);
+    /// is read when a request runs, from the Keychain only the first time, and a token set
+    /// in Settings takes effect at once);
     /// custom sources (SRC-03) after those two.
     var availableSources: [any TagSource] {
         var sources: [any TagSource] = [MusicBrainzSource(client: URLSessionHTTPClient())]

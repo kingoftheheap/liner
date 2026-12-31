@@ -37,3 +37,61 @@ public final class InMemoryCredentialStore: CredentialStore, @unchecked Sendable
         lock.withLock { tokens[account] = nil }
     }
 }
+
+/// Reads each secret from the wrapped store once, then keeps it in memory for the rest of the
+/// launch (#103). On the Keychain every read of an ad-hoc signed build can show a password
+/// prompt, and one Get Tags can send many requests; this leaves one prompt per launch.
+///
+/// A read that finds nothing (Deny, or no item) isn't kept, so the next request asks again.
+/// Reads go one at a time, so requests made together share one prompt; `hasToken` doesn't
+/// wait for them, because the main thread calls it. A token set or deleted while a read
+/// waits wins over what that read returns.
+public final class CachingCredentialStore: CredentialStore, @unchecked Sendable {
+    private let inner: CredentialStore
+    /// Guards `cache` and `changes`; held only briefly, never across a read of `inner`.
+    private let lock = NSLock()
+    /// Lets one read of `inner` run at a time.
+    private let readLock = NSLock()
+    private var cache: [String: String] = [:]
+    /// Counts sets and deletes per account, so a read that started before one is dropped.
+    private var changes: [String: Int] = [:]
+
+    public init(wrapping inner: CredentialStore) {
+        self.inner = inner
+    }
+
+    public func token(for account: String) -> String? {
+        if let cached = lock.withLock({ cache[account] }) { return cached }
+        return readLock.withLock {
+            let (cached, changesBefore) = lock.withLock { (cache[account], changes[account]) }
+            if let cached { return cached }
+            let read = inner.token(for: account)
+            return lock.withLock {
+                guard changes[account] == changesBefore else { return cache[account] }
+                if let read { cache[account] = read }
+                return read
+            }
+        }
+    }
+
+    public func hasToken(for account: String) -> Bool {
+        if lock.withLock({ cache[account] != nil }) { return true }
+        return inner.hasToken(for: account)
+    }
+
+    public func setToken(_ token: String, for account: String) throws {
+        try inner.setToken(token, for: account)
+        lock.withLock {
+            cache[account] = token
+            changes[account, default: 0] += 1
+        }
+    }
+
+    public func deleteToken(for account: String) throws {
+        try inner.deleteToken(for: account)
+        lock.withLock {
+            cache[account] = nil
+            changes[account, default: 0] += 1
+        }
+    }
+}
