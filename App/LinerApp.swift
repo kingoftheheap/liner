@@ -11,6 +11,7 @@ struct LinerApp: App {
     init() {
         // Liner is single-window; this also removes AppKit's tab menu items (Show Tab Bar).
         NSWindow.allowsAutomaticWindowTabbing = false
+        ToolTipDelay.register()
         let model = LibraryModel()
         let controller = ToolPanelController(model: model)
         // Weak: the controller holds the model, so a strong capture would be a cycle.
