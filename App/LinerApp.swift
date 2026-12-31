@@ -471,7 +471,7 @@ struct ContentView: View {
             }
             ToolbarItemGroup {
                 Button { model.present(.tagSource) } label: {
-                    Label("Get Tags", systemImage: "magnifyingglass")
+                    Label("Get Tags", systemImage: "tag")
                 }
                 .help(reason("Get tags online (MusicBrainz, Audible, Discogs, custom sources)"))
                 .disabled(!model.canRunCommands)
