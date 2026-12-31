@@ -154,7 +154,7 @@ Rerun by Claude with computer use on 2026-12-11 against `/Applications/Liner.app
 
 **B1. ⌘F focuses the filter box.**
 - Click a row in the list, then press ⌘F.
-- Expected: the caret is in the "Filter files" box at the right end of the status bar. The box does not overlap the status text.
+- Expected: the caret is in the "Filter files" search box at the right end of the toolbar. With the Tag Panel closed it opens from a magnifying-glass button there (#117).
 
 **B2. Filter by file name.**
 - Type `beta`.

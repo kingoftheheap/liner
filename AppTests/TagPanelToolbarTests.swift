@@ -92,16 +92,20 @@ import Testing
         window.setFrame(frame, display: true)
     }
     @MainActor func overflow() throws -> [String] {
+        // A search item has no view; its field is where it shows (#117).
         try #require(window.toolbar?.items)
-            .filter { !$0.label.isEmpty && $0.view?.window == nil }
+            .filter {
+                !$0.label.isEmpty
+                    && (($0 as? NSSearchToolbarItem)?.searchField ?? $0.view)?.window == nil
+            }
             .map(\.label)
     }
     for shown in [false, true] {
         model.showsTagPanel = shown
         try await Task.sleep(for: .milliseconds(300))
-        // 860 is the window's minimum with the Tag Panel closed (LinerApp); with it open the
+        // 890 is the window's minimum with the Tag Panel closed (LinerApp); with it open the
         // minimum is the file list's 770 plus the panel.
-        let minimum = max(860, window.contentMinSize.width)
+        let minimum = max(890, window.contentMinSize.width)
         setWidth(minimum)
         try await Task.sleep(for: .milliseconds(500))
         let atMinimum = try overflow()

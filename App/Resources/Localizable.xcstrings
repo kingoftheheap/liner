@@ -701,9 +701,6 @@
     "Filename" : {},
     "Filename, Unsaved changes" : {},
     "Files" : {},
-    "Filter" : {
-      "comment" : "Search field that narrows the file list (noun/verb as in a search box)."
-    },
     "Filter files" : {},
     "Filter Files…" : {},
     "Filters only the array results path resolves — field paths below still see the full response." : {},
@@ -1206,7 +1203,6 @@
     "Shipped with Liner. Duplicate it to make an editable copy." : {},
     "Shorten long names" : {},
     "Show in Finder" : {},
-    "Show only files whose name or tags contain this text (Esc clears)" : {},
     "Show or Hide Fields" : {},
     "Show or hide the Tag Panel" : {},
     "Show step guide after opening a folder" : {},
