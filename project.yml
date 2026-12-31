@@ -40,6 +40,11 @@ targets:
         NSHighResolutionCapable: true
         # Shown in the About window and Finder's Get Info.
         NSHumanReadableCopyright: "Copyright © 2026 kingoftheheap. Free software under the GPL-3.0."
+        # A Tag Panel field being dragged to a new place (#105); only Liner reads it.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.local.liner.tag-panel-field
+            UTTypeDescription: Liner Tag Panel field
+            UTTypeConformsTo: [public.data]
     dependencies:
       - package: Core
         product: TagKit

@@ -136,6 +136,8 @@ private struct TagPanelRow: View {
     @Bindable var model: LibraryModel
     @State private var text = ""
     @FocusState private var focused: Bool
+    /// A field being dragged is over this row (#105).
+    @State private var isDropTarget = false
 
     var body: some View {
         let state = model.fieldState(key)
@@ -143,9 +145,16 @@ private struct TagPanelRow: View {
         let isMixed = state == .mixed
 
         return HStack(spacing: 8) {
+            // Drag the name onto another field to move it there (#105); the value box keeps
+            // taking dropped text, since the drop below only accepts a Tag Panel field.
             Text(label)
                 .frame(width: 96, alignment: .trailing)
                 .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+                .draggable(TagPanelFieldDrag(key: key)) {
+                    Text(label).padding(4)
+                }
+                .help("Drag to move this field. Right-click for more.")
                 .accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(isMixed ? "Multiple values" : ""))
                 .labelsHidden()
@@ -168,6 +177,15 @@ private struct TagPanelRow: View {
             }
             .foregroundStyle(.tertiary)
         }
+        .background(
+            isDropTarget ? Color.accentColor.opacity(0.2) : .clear,
+            in: RoundedRectangle(cornerRadius: 4)
+        )
+        .dropDestination(for: TagPanelFieldDrag.self) { items, _ in
+            guard let dragged = items.first?.key, dragged != key else { return false }
+            model.moveTagPanelField(dragged, onto: key)
+            return true
+        } isTargeted: { isDropTarget = $0 }
         .onAppear {
             text = display
             takeFocusIfRequested()

@@ -770,10 +770,19 @@ final class LibraryModel {
     /// hidden ones, and saves the order (#105).
     func moveTagPanelField(_ key: String, _ direction: TagPanelMove) {
         guard let neighbour = tagPanelNeighbour(of: key, direction) else { return }
+        moveTagPanelField(key, onto: neighbour)
+    }
+
+    /// Puts a shown field in another shown field's place, as dropping it there does: above
+    /// that field when moving up, below it when moving down. Saves the order (#105).
+    func moveTagPanelField(_ key: String, onto target: String) {
+        let shown = tagPanelFieldKeys
+        guard key != target, let from = shown.firstIndex(of: key),
+              let to = shown.firstIndex(of: target) else { return }
         var order = orderedTagPanelFields
         order.removeAll { $0 == key }
-        guard let at = order.firstIndex(of: neighbour) else { return }
-        order.insert(key, at: direction == .up ? at : at + 1)
+        guard let at = order.firstIndex(of: target) else { return }
+        order.insert(key, at: to < from ? at : at + 1)
         tagPanelFieldOrder = order
     }
 

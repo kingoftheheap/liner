@@ -88,3 +88,24 @@ import Testing
     model.addCustomField("narrator")
     #expect(model.tagPanelFieldKeys.last == "NARRATOR")
 }
+
+/// Dragging a field's name onto another field puts it in that field's place: above it when
+/// moving up, below it when moving down, as in a Finder list.
+@MainActor @Test func draggingAFieldOntoAnotherTakesItsPlace() throws {
+    let (model, defaults) = try fieldOrderModel()
+    defer { defaults.removePersistentDomain(forName: "liner.tests.fieldorder") }
+
+    model.moveTagPanelField(TagKey.disc, onto: TagKey.track)
+    let track = try #require(position(TagKey.track, in: model))
+    #expect(position(TagKey.disc, in: model) == track - 1)
+
+    model.moveTagPanelField(TagKey.title, onto: TagKey.album)
+    #expect(Array(model.tagPanelFieldKeys.prefix(3))
+        == [TagKey.artist, TagKey.album, TagKey.title])
+
+    let before = model.tagPanelFieldKeys
+    model.moveTagPanelField(TagKey.genre, onto: TagKey.genre)
+    model.moveTagPanelField("NOT-IN-PANEL", onto: TagKey.genre)
+    model.moveTagPanelField(TagKey.genre, onto: "NOT-IN-PANEL")
+    #expect(model.tagPanelFieldKeys == before)
+}
