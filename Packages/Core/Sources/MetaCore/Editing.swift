@@ -96,7 +96,7 @@ public enum TagEditor {
         targets: Set<URL>,
         tracks: [LoadedTrack]
     ) -> (tracks: [LoadedTrack], undo: FieldSnapshot) {
-        let key = key.uppercased()
+        let key = TagKey.normalized(key)
         var updated = tracks
         var prior: [URL: [String]] = [:]
         for index in updated.indices where targets.contains(updated[index].url) {

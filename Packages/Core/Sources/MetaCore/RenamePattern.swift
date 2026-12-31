@@ -86,7 +86,7 @@ public struct RenamePattern: Sendable, Equatable {
                     for: token, tags: tags, keyMap: Self.defaultKeyMap, trackWidth: 0
                 )
                 if value.isEmpty, Self.defaultKeyMap[token] == nil, token != "chaptertitle" {
-                    value = tags.first(token.uppercased()) ?? ""
+                    value = tags.first(token) ?? ""
                 }
                 anyToken = true
                 anyValue = anyValue || !value.isEmpty

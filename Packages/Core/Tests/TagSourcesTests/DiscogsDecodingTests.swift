@@ -49,3 +49,28 @@ private func fixture(_ name: String) throws -> Data {
     #expect(tracks.map(\.discNumber) == [1, 1, 2, 2])
     #expect(tracks.map(\.position) == [1, 2, 1, 2])
 }
+
+/// #99: classical releases list a work as an `index` entry holding its movements in
+/// `sub_tracks`. Each movement is a track, titled "Work: Movement", so later files
+/// don't shift; a `track` with sub-tracks stays one track.
+@Test func decodesDiscogsIndexSubTracks() throws {
+    let json = Data("""
+    {"id": 1, "title": "T", "artists": [{"name": "A"}], "tracklist": [
+      {"position": "1", "title": "Overture", "type_": "track"},
+      {"position": "", "title": "Symphony No. 5", "type_": "index", "sub_tracks": [
+        {"position": "2", "title": "Allegro", "type_": "track"},
+        {"position": "3", "title": "Andante", "type_": "track"}
+      ]},
+      {"position": "4", "title": "Medley", "type_": "track", "sub_tracks": [
+        {"position": "4a", "title": "Part A", "type_": "track"},
+        {"position": "4b", "title": "Part B", "type_": "track"}
+      ]},
+      {"position": "5", "title": "Finale", "type_": "track"}
+    ]}
+    """.utf8)
+    let tracks = try DiscogsResponse.release(from: json).tracks
+    #expect(tracks.map(\.title) == [
+        "Overture", "Symphony No. 5: Allegro", "Symphony No. 5: Andante", "Medley", "Finale",
+    ])
+    #expect(tracks.map(\.position) == [1, 2, 3, 4, 5])
+}

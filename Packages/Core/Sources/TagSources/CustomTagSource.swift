@@ -320,9 +320,12 @@ public struct CustomTagSource: TagSource {
             guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
                 throw SourceError.decode
             }
-            var items = components.queryItems ?? []
-            items.append(URLQueryItem(name: auth.name, value: formatted))
-            components.queryItems = items
+            // Added to the encoded query as it stands: setting `queryItems` decodes the
+            // search text's "%2B" and writes both it and the secret's "+" bare, which a
+            // server reads as a space (#99).
+            let item = Self.encodeQueryPart(auth.name) + "=" + Self.encodeQueryPart(formatted)
+            components.percentEncodedQuery = [components.percentEncodedQuery, item]
+                .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "&")
             guard let updated = components.url else {
                 throw SourceError.decode
             }
@@ -367,4 +370,14 @@ public struct CustomTagSource: TagSource {
             .addingPercentEncoding(withAllowedCharacters: Self.unreservedCharacters) ?? value
         return template.replacingOccurrences(of: "{\(placeholder)}", with: encoded)
     }
+
+    /// Percent-encodes all but ASCII letters, digits and `-._~`. ASCII only, because
+    /// `percentEncodedQuery` traps on a character that isn't valid in a URL.
+    private static func encodeQueryPart(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: asciiUnreserved) ?? ""
+    }
+
+    private static let asciiUnreserved = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    )
 }

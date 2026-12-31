@@ -19,7 +19,7 @@ public enum QuickActionPlanner {
         let values = tags.all(source).filter { !$0.isEmpty }
         guard !values.isEmpty else { return [] }
         var edits: [FieldEdit] = [(key: dest, values: values)]
-        if move, source.uppercased() != dest.uppercased() {
+        if move, TagKey.normalized(source) != TagKey.normalized(dest) {
             edits.append((key: source, values: []))
         }
         return edits

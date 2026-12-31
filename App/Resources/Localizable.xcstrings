@@ -438,6 +438,29 @@
         }
       }
     },
+    "all %lld shown files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld shown file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "all %lld shown files"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "An unrecognized network error occurred." : {},
     "Another file or chapter has almost the same length" : {},
     "Another file or chapter has almost the same length. Listen to this file, then tick it if the chapter is right." : {},
@@ -502,6 +525,7 @@
     "Close" : {},
     "Close Get Tags first." : {},
     "Close Rename first." : {},
+    "Close Restore from Backup first." : {},
     "Columns" : {},
     "Comment" : {},
     "Composer" : {},
@@ -915,8 +939,8 @@
     "No chapter list available for this book." : {},
     "No clear pause" : {},
     "No cover art" : {},
-    "No files are selected, so \"%@\" runs on the whole list." : {},
-    "No files are selected, so this runs on the whole list." : {},
+    "No files are selected, so \"%@\" runs on every file shown." : {},
+    "No files are selected, so this runs on every file shown." : {},
     "No folder open" : {},
     "No internet connection." : {},
     "No matches. Try fewer words, or search by album or book title only." : {},

@@ -2482,7 +2482,7 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 }
 
 @MainActor
-@Test func runSavedEditFromPanelClearsRunningFlag() async throws {
+@Test func runSavedEditClearsRunningFlag() async throws {
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
@@ -2490,7 +2490,7 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
     await model.loadFiles([url])
     model.selection = [url]
     let group = ActionGroup(name: "Set", actions: [.setValue(key: "ALBUM", value: "Panel Album")])
-    await model.runSavedEditFromPanel(group)
+    await model.runSavedEdit(group)
     #expect(!model.isRunningSavedEdit)
     #expect(model.isDirty(url))
     #expect(model.tracks.first { $0.url == url }?.tags.first("ALBUM") == "Panel Album")
@@ -2519,8 +2519,8 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
         ),
         .importCover(filename: "cover.png"),
     ])
-    async let first: Void = model.runSavedEditFromPanel(group)
-    async let second: Void = model.runSavedEditFromPanel(group)
+    async let first: Void = model.runSavedEdit(group)
+    async let second: Void = model.runSavedEdit(group)
     _ = await (first, second)
 
     #expect(model.tracks.first { $0.url == url }?.tags.first(TagKey.title) == "aa")
@@ -3114,7 +3114,7 @@ private func fileCount(under dir: URL) -> Int {
         .setValue(key: TagKey.title, value: "From Run"),
         .importCover(filename: "cover.png"),
     ])
-    let run = Task { await s.model.runSavedEditFromPanel(group) }
+    let run = Task { await s.model.runSavedEdit(group) }
     await waitUntil { s.model.isRunningSavedEdit }
     try #require(s.model.isRunningSavedEdit)
     #expect(s.model.terminationDecision() == .later)
@@ -3141,7 +3141,7 @@ private func fileCount(under dir: URL) -> Int {
         .setValue(key: TagKey.title, value: "From Run"),
         .importCover(filename: "cover.png"),
     ])
-    let run = Task { await s.model.runSavedEditFromPanel(group) }
+    let run = Task { await s.model.runSavedEdit(group) }
     await waitUntil { s.model.isRunningSavedEdit }
     try #require(s.model.isRunningSavedEdit)
     #expect(s.model.terminationDecision() == .later)
@@ -3856,4 +3856,109 @@ func restoreListsBackupsFromBeforeARename(pattern: String) async throws {
     #expect(try String(contentsOf: licence, encoding: .utf8).contains("GNU GENERAL PUBLIC LICENSE"))
     let notices = try #require(Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt"))
     #expect(try String(contentsOf: notices, encoding: .utf8).contains("GNU LESSER GENERAL PUBLIC LICENSE"))
+}
+
+// MARK: - #99 smaller gaps
+
+/// A Saved Edit whose cover step reads a file, so the run is still going when checked.
+@MainActor
+private func slowSavedEdit(_ s: GuardSetup) throws -> ActionGroup {
+    try Harness.png
+        .write(to: s.edited.deletingLastPathComponent().appendingPathComponent("cover.png"))
+    s.model.actionGroupStore = ActionGroupStore(fileURL: s.dir.appendingPathComponent("g.json"))
+    return ActionGroup(name: "Slow", actions: [
+        .setValue(key: TagKey.title, value: "From Run"),
+        .importCover(filename: "cover.png"),
+    ])
+}
+
+/// #99: a Saved Edit run from the menus or toolbar is tracked like a panel run, so
+/// Quit, Save and Don't Save wait for its cover step.
+@MainActor
+@Test func menuRunOfASavedEditIsTracked() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    let group = try slowSavedEdit(s)
+    let run = Task { await s.model.requestRun(group) }
+    await waitUntil { s.model.isRunningSavedEdit }
+    #expect(s.model.isRunningSavedEdit)
+    await run.value
+    #expect(!s.model.isRunningSavedEdit)
+}
+
+/// #99: the run-on-all prompt's Run is tracked too.
+@MainActor
+@Test func wholeListRunAfterTheQuestionIsTracked() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    let group = try slowSavedEdit(s)
+    s.model.selection = []
+    await s.model.requestRun(group)
+    #expect(s.model.pendingWholeListRun?.id == group.id)
+    let run = Task { await s.model.confirmWholeListRun() }
+    await waitUntil { s.model.isRunningSavedEdit }
+    #expect(s.model.isRunningSavedEdit)
+    await run.value
+    #expect(s.model.pendingWholeListRun == nil)
+    #expect(TagStore.readCover(url: s.edited) == nil) // staged, not saved
+    #expect(s.model.canSave)
+}
+
+/// #99: while a Saved Edit runs, Reload, Open Folder and drops wait (the list is busy),
+/// and Save waits for the run, so its cover is saved with the rest.
+@MainActor
+@Test func aRunningSavedEditKeepsTheListBusyAndSaveWaits() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    let group = try slowSavedEdit(s)
+    let run = Task { await s.model.runSavedEdit(group) }
+    await waitUntil { s.model.isRunningSavedEdit }
+    try #require(s.model.isRunningSavedEdit)
+    #expect(s.model.isBusy)
+    #expect(!s.model.canAcceptDrop([s.other]))
+    let saved = await s.model.saveChanges()
+    #expect(saved)
+    await run.value
+    #expect(!s.model.canSave)
+    #expect(s.titleOnDisk(s.edited) == "From Run")
+    #expect(TagStore.readCover(url: s.edited) != nil)
+}
+
+/// #99: a tool panel can't apply while Restore from Backup is open; a filename Quick
+/// Action would rename the file the restore is about to write.
+@MainActor
+@Test func toolPanelsWaitWhileRestoreIsOpen() async throws {
+    let s = try await GuardSetup.make(edit: false)
+    defer { try? FileManager.default.removeItem(at: s.dir) }
+    s.model.activeSheet = .restoreBackup
+    #expect(s.model.toolApplyBlockReason() == "Close Restore from Backup first.")
+}
+
+/// #99: with nothing selected, actions reach only the files the filter shows, as the
+/// filter promises, and the scope label says so.
+@MainActor
+@Test func withNothingSelectedActionsSkipFilesTheFilterHides() async throws {
+    let dir = try Harness.tempDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let urls = try ["a.flac", "b.flac", "c.flac"].map {
+        try Harness.copy("sample.flac", to: dir, named: $0)
+    }
+    let model = Harness.model(backupIn: dir)
+    await model.loadFiles(urls, selectingAll: true)
+    let byName = Dictionary(uniqueKeysWithValues: model.tracks.map { (
+        $0.url.lastPathComponent,
+        $0.url
+    ) })
+    let a = try #require(byName["a.flac"]), b = try #require(byName["b.flac"]),
+        c = try #require(byName["c.flac"])
+    model.setField(TagKey.title, value: "Alpha One", targets: [a])
+    model.setField(TagKey.title, value: "Alpha Two", targets: [b])
+    model.setField(TagKey.title, value: "Beta", targets: [c])
+    model.selection = []
+    model.filterText = "Alpha"
+    #expect(Set(model.actionTargets.map(\.url)) == [a, b])
+    #expect(model.targetScopeLabel(model.actionTargets.count) == "all 2 shown files")
+    model.filterText = ""
+    #expect(model.actionTargets.count == 3)
+    #expect(model.targetScopeLabel(model.actionTargets.count) == "all 3 files")
 }

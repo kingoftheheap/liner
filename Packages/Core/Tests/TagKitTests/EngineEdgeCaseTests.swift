@@ -1,4 +1,5 @@
 import Foundation
+import MetaCore
 import Testing
 @testable import TagKit
 
@@ -41,4 +42,22 @@ func twoValuesForOneFieldReadBack(fixture: String) throws {
     let file = try #require(TagFile.open(path: path))
     #expect(file.values(forKey: "ARTIST") == ["Artist One", "Artist Twö"], "\(fixture)")
     #expect(file.values(forKey: "GENRE") == ["Rock", "Jazz"], "\(fixture)")
+}
+
+/// #99: a field name with a non-ASCII letter (TXXX "Erzähler") is read, edited and
+/// written back as the one frame, not shown empty with a second frame added on save.
+@Test func nonASCIIFieldNameEditsTheSameFrame() throws {
+    let path = try Fixtures.copyToTemp("sample.mp3")
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    try TagWriter.update(path: path, backup: nil) { $0.setValues(["One"], forKey: "Erzähler") }
+    let url = URL(fileURLWithPath: path)
+    let loaded = try #require(TagStore.read(url: url))
+    #expect(loaded.tags.first("Erzähler") == "One")
+
+    var edited = loaded
+    edited.tags.setValues(["Two"], forKey: "Erzähler")
+    try TagStore.write(track: edited, baseline: loaded.tags, backup: nil)
+    let reread = try #require(TagStore.read(url: url))
+    #expect(reread.tags.fields.keys.filter { $0.hasPrefix("ERZ") } == ["ERZäHLER"])
+    #expect(reread.tags.first("Erzähler") == "Two")
 }
