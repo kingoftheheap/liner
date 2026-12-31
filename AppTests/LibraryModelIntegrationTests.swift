@@ -1603,9 +1603,10 @@ private func audiobookSetup(
 /// longer offered (token cleared, custom source deleted) falls back to the first one.
 @MainActor
 @Test func getTagsRemembersLastSource() throws {
-    let suite = "liner.tests.lastSource.\(UUID().uuidString)"
+    let suite = "liner.tests.lastSource.getTagsRemembersLastSource"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = LibraryModel()
     model.credentialStore = InMemoryCredentialStore()
     model.sourceDefaults = defaults
@@ -1625,9 +1626,10 @@ private func audiobookSetup(
 /// #103 (TAG-06): the ID3 save settings persist, and a save writes the chosen ID3v2 version.
 @MainActor
 @Test func id3SaveSettingsPersistAndApply() async throws {
-    let suite = "liner.tests.id3.\(UUID().uuidString)"
+    let suite = "liner.tests.id3.id3SaveSettingsPersistAndApply"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "x.mp3") // an ID3v2.4 tag
@@ -1649,9 +1651,10 @@ private func audiobookSetup(
 /// #91 (CST-03): added Tag Panel fields, the column set and column widths survive a relaunch.
 @MainActor
 @Test func layoutPersistsAcrossLaunches() throws {
-    let suite = "liner.tests.layout.\(UUID().uuidString)"
+    let suite = "liner.tests.layout.layoutPersistsAcrossLaunches"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
     #expect(model.columns == ColumnSpec.defaults && model.customFieldKeys.isEmpty)
 
@@ -1698,9 +1701,10 @@ private func onboardingModel(_ defaults: UserDefaults) -> LibraryModel {
 
 @MainActor
 @Test func taggingModePersistsAndDrivesDefaults() throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.taggingModePersistsAndDrivesDefaults"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
     #expect(model.needsOnboarding)
     #expect(model.showsGuide)
@@ -1721,9 +1725,10 @@ private func onboardingModel(_ defaults: UserDefaults) -> LibraryModel {
 
 @MainActor
 @Test func rememberedSourceBeatsModeDefault() throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.rememberedSourceBeatsModeDefault"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
     model.taggingMode = .music
     model.lastSourceID = "audible"
@@ -1732,9 +1737,10 @@ private func onboardingModel(_ defaults: UserDefaults) -> LibraryModel {
 
 @MainActor
 @Test func dontShowAgainPersists() async throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.dontShowAgainPersists"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
@@ -1751,9 +1757,10 @@ private func onboardingModel(_ defaults: UserDefaults) -> LibraryModel {
 
 @MainActor
 @Test func guideStepsTickAndResetOnOpen() async throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.guideStepsTickAndResetOnOpen"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let urls = try ["a.mp3", "b.mp3"].map { try Harness.copy("sample.mp3", to: dir, named: $0) }
@@ -1807,9 +1814,10 @@ private func onboardingModel(_ defaults: UserDefaults) -> LibraryModel {
 
 @MainActor
 @Test func saveBeforeGetTagsDoesNotTick() async throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.saveBeforeGetTagsDoesNotTick"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
@@ -1852,9 +1860,10 @@ private func guideMatchPlan(
 
 @MainActor
 @Test func applyThatChangesNothingTicksGetTagsAndSave() async throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.applyThatChangesNothingTicksGetTagsAndSave"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let urls = try ["a.mp3", "b.mp3"].map { try Harness.copy("sample.mp3", to: dir, named: $0) }
@@ -1878,9 +1887,10 @@ private func guideMatchPlan(
 
 @MainActor
 @Test func undoAfterApplyTicksSave() async throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.undoAfterApplyTicksSave"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let urls = try ["a.mp3", "b.mp3"].map { try Harness.copy("sample.mp3", to: dir, named: $0) }
@@ -1900,9 +1910,10 @@ private func guideMatchPlan(
 
 @MainActor
 @Test func failedSaveDoesNotTickSave() async throws {
-    let suite = "liner.tests.onboarding.\(UUID().uuidString)"
+    let suite = "liner.tests.onboarding.failedSaveDoesNotTickSave"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let urls = try ["a.mp3", "b.mp3"].map { try Harness.copy("sample.mp3", to: dir, named: $0) }
@@ -1976,9 +1987,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 /// Application Support folder back after `Harness.model(backupIn:)` had replaced it.
 @MainActor
 @Test func exampleModelKeepsBackupsInItsTempFolder() throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.exampleModelKeepsBackupsInItsTempFolder"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
 
@@ -1988,9 +2000,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 
 @MainActor
 @Test func exampleFollowsTaggingMode() throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.exampleFollowsTaggingMode"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let model = exampleModel(defaults, dir: dir)
@@ -2017,9 +2030,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 
 @MainActor
 @Test func exampleIsNeverPersisted() throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.exampleIsNeverPersisted"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let model = exampleModel(defaults, dir: dir)
@@ -2037,9 +2051,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 
 @MainActor
 @Test func duplicatingExampleMakesEditableCopy() throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.duplicatingExampleMakesEditableCopy"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let model = exampleModel(defaults, dir: dir)
@@ -2066,9 +2081,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 
 @MainActor
 @Test func exampleCannotBeChangedOrDeleted() throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.exampleCannotBeChangedOrDeleted"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let model = exampleModel(defaults, dir: dir)
@@ -2087,9 +2103,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 
 @MainActor
 @Test func runningAudiobookExampleWritesTags() async throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.runningAudiobookExampleWritesTags"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "song.mp3")
@@ -2114,9 +2131,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
 
 @MainActor
 @Test func loadActionGroupsDropsStoredExampleIds() throws {
-    let suite = "liner.tests.example.\(UUID().uuidString)"
+    let suite = "liner.tests.example.loadActionGroupsDropsStoredExampleIds"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let model = exampleModel(defaults, dir: dir)
@@ -2164,9 +2182,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
     #expect(model.openPanels.isEmpty)
     model.setLoadingForTesting(false)
 
-    let suite = "liner.tests.saved-edits.\(UUID().uuidString)"
+    let suite = "liner.tests.saved-edits.savedEditsPanelOpensWithoutFiles"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let fresh = onboardingModel(defaults)
     fresh.openPanel(.savedEdits)
     #expect(fresh.openPanels.isEmpty)
@@ -2433,9 +2452,10 @@ private func exampleModel(_ defaults: UserDefaults, dir: URL) -> LibraryModel {
     #expect(calls == [.savedEdits])
 
     // Onboarding model: savedEdits refused.
-    let suite = "liner.tests.panels.\(UUID().uuidString)"
+    let suite = "liner.tests.panels.openPanelUsesTodaysOpenRules"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let fresh = onboardingModel(defaults)
     var freshCalls: [ToolPanel] = []
     fresh.panelPresenter = { freshCalls.append($0) }
@@ -3382,9 +3402,10 @@ private func fileCount(under dir: URL) -> Int {
 /// #5 step 1: the "Backups to keep" setting persists and limits each file's backups.
 @MainActor
 @Test func backupsToKeepLimitsBackupsPerFile() async throws {
-    let suite = "liner.tests.backups.\(UUID().uuidString)"
+    let suite = "liner.tests.backups.backupsToKeepLimitsBackupsPerFile"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
@@ -3450,9 +3471,10 @@ private func fileCount(under dir: URL) -> Int {
 // #85: backups can be turned off, and their folder chosen; both persist.
 @MainActor
 @Test func backupsCanBeTurnedOffOrMoved() async throws {
-    let suite = "liner.tests.backupsettings.\(UUID().uuidString)"
+    let suite = "liner.tests.backupsettings.backupsCanBeTurnedOffOrMoved"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
@@ -3561,9 +3583,10 @@ private func fileCount(under dir: URL) -> Int {
 /// removed. Both survive a relaunch.
 @MainActor
 @Test func tagPanelFieldsCanBeHiddenAndRemoved() throws {
-    let suite = "liner.tests.fields.\(UUID().uuidString)"
+    let suite = "liner.tests.fields.tagPanelFieldsCanBeHiddenAndRemoved"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
     #expect(model.tagPanelFieldKeys == ColumnSpec.candidates.map(\.key))
 
@@ -3588,9 +3611,10 @@ private func fileCount(under dir: URL) -> Int {
 /// exists (names are capitalized: "My=Key" and "MY=KEY" are the same) or was shown again.
 @MainActor
 @Test func addingAFieldReportsWhatHappened() throws {
-    let suite = "liner.tests.addfield.\(UUID().uuidString)"
+    let suite = "liner.tests.addfield.addingAFieldReportsWhatHappened"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
 
     #expect(model.addCustomField("My=Key") == .added("MY=KEY"))
@@ -3659,9 +3683,10 @@ private func fileCount(under dir: URL) -> Int {
 /// The "Include subfolders" choice survives a relaunch.
 @MainActor
 @Test func includeSubfoldersPersists() throws {
-    let suite = "liner.tests.subfolders.\(UUID().uuidString)"
+    let suite = "liner.tests.subfolders.includeSubfoldersPersists"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
     #expect(model.includesSubfolders)
     model.includesSubfolders = false
@@ -3674,9 +3699,10 @@ private func fileCount(under dir: URL) -> Int {
 /// refused for unsaved edits doesn't count.
 @MainActor
 @Test func lastRenamePatternIsRemembered() async throws {
-    let suite = "liner.tests.renamepattern.\(UUID().uuidString)"
+    let suite = "liner.tests.renamepattern.lastRenamePatternIsRemembered"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let dir = try Harness.tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = try Harness.copy("sample.mp3", to: dir, named: "a.mp3")
@@ -3699,9 +3725,10 @@ private func fileCount(under dir: URL) -> Int {
 /// delete removes; all kept across launches.
 @MainActor
 @Test func savedRenamePatterns() throws {
-    let suite = "liner.tests.savedpatterns.\(UUID().uuidString)"
+    let suite = "liner.tests.savedpatterns.savedRenamePatterns"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.removePersistentDomain(forName: suite) // values a stopped run left
     let model = onboardingModel(defaults)
 
     model.saveRenamePattern(name: "By album", pattern: "%album%/%track% %title%")
@@ -3854,8 +3881,12 @@ func restoreListsBackupsFromBeforeARename(pattern: String) async throws {
 @Test func appBundlesItsLicenceTexts() throws {
     let licence = try #require(Bundle.main.url(forResource: "LICENSE", withExtension: nil))
     #expect(try String(contentsOf: licence, encoding: .utf8).contains("GNU GENERAL PUBLIC LICENSE"))
-    let notices = try #require(Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt"))
-    #expect(try String(contentsOf: notices, encoding: .utf8).contains("GNU LESSER GENERAL PUBLIC LICENSE"))
+    let notices = try #require(Bundle.main.url(
+        forResource: "THIRD-PARTY-NOTICES",
+        withExtension: "txt"
+    ))
+    #expect(try String(contentsOf: notices, encoding: .utf8)
+        .contains("GNU LESSER GENERAL PUBLIC LICENSE"))
 }
 
 // MARK: - #99 smaller gaps
