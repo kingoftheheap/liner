@@ -145,17 +145,25 @@ private struct TagPanelRow: View {
         let isMixed = state == .mixed
 
         return HStack(spacing: 8) {
-            // Drag the name onto another field to move it there (#105); the value box keeps
-            // taking dropped text, since the drop below only accepts a Tag Panel field.
-            Text(label)
-                .frame(width: 96, alignment: .trailing)
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-                .draggable(TagPanelFieldDrag(key: key)) {
-                    Text(label).padding(4)
-                }
-                .help("Drag to move this field. Right-click for more.")
-                .accessibilityHidden(true)
+            // Drag the grip or the name onto another field to move it there (#105); the value
+            // box keeps taking dropped text, since the drop below only accepts a Tag Panel
+            // field. The grip and the open-hand pointer show that the row can be dragged.
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                Text(label)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 110)
+            .contentShape(Rectangle())
+            .pointerStyle(.grabIdle)
+            .draggable(TagPanelFieldDrag(key: key)) {
+                Text(label).padding(4)
+            }
+            .help("Drag to move this field. Right-click for more.")
+            .accessibilityHidden(true)
             TextField(label, text: $text, prompt: Text(isMixed ? "Multiple values" : ""))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
